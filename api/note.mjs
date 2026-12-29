@@ -2,7 +2,7 @@ import { posted } from '../http.mjs';
 
 /** POST { orders, error, pages, seconds, script } → one line: a shop's list of orders was read.
  * POST { company, error, stage, times, from, to, closed, script, hand, clocks } → one line in the server's log: what a company's own page gave in the browser. No number, no name, no words of the company.
- * POST { line, stage, from, to, scans, script, turn } → one line: what a press, or its turn on the day of delivery, left on a package's line, its companies in order. */
+ * POST { line, stage, from, to, scans, script, turn } → one line: what a press, or by itself ten o'clock or its turn on the day of delivery, left on a package's line, its companies in order. */
 export default async function handler(request, response) {
   const body = await posted(request, response, 5_000);
   if (!body) return;

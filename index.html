@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-deVZQ6DccaP9qdmbNcdway70sxeudvzMN59H7RLcXY8='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-sszBwRaXBuF08WJXvaxClc+x6BfZxWccT0GE49k2n60='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="ca68998d27d9">
+<meta name="version" content="c8b7bc89ee70">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -377,7 +377,7 @@ function place() {
   if (focus !== document.activeElement && focus.isConnected) focus.focus({ preventScroll: true });
   const all = shown.filter(p => !p.feed), n = f => all.filter(f).length, part = (c, t) => c ? `, ${c} ${t}` : '';
   const text = `${all.length} package${all.length === 1 ? '' : 's'}` + part(n(p => p.a?.stage === 'out_for_delivery'), 'out for delivery') + part(n(p => p.a?.stage === 'ready_for_pickup'), 'available for pickup')
-    + part(n(p => p.a?.stage === 'delivered'), 'delivered') + part(n(p => p.busy), 'being asked') + (orders ? ', your orders being read' : '') + (running || !last ? '' : ` · ${asOf(last)}`);
+    + part(n(p => p.a?.stage === 'delivered'), 'delivered') + part(n(p => p.busy), 'being asked') + (orders ? ', your orders being read' : '') + (running ? '' : (last ? ` · ${asOf(last)}` : '') + ' · refreshes itself daily at 10:00');
   if ($('count').textContent !== text) $('count').textContent = text;
   // The tab's name counts the delivered packages, which wait to be picked up, until they are removed.
   const done = n(p => p.a?.stage === 'delivered'), name = done ? `${done} NEW DELIVER${done === 1 ? 'Y' : 'IES'}` : 'Packages'; if (document.title !== name) document.title = name;
@@ -392,7 +392,7 @@ function takeKey(text) {
   for (const p of waiting) { p.f = null; draw(p); }
   save(); say('Key kept in this browser. It goes only to this page\'s server and Ship24, with the next "Refresh all".');
 }
-/** Nothing is asked but between a press of "Refresh" or "Refresh all", or a package's turn on its day of delivery, and the last answer: every way to a company, a shop or a map looks here first. */
+/** Nothing is asked but between a press of "Refresh" or "Refresh all", a package's turn on its day of delivery or ten o'clock, and the last answer: every way to a company, a shop or a map looks here first. */
 let running = false, going = 0;
 /** The packages a press named, and what their own answers led to: a shop's list, an order in it. Nobody is asked for another one. */
 const named = new Set();
@@ -408,7 +408,7 @@ function queue(parcels, more = 0) {
 }
 function pump(r) {
   const size = Math.min(r.size, Math.ceil(r.wait.length / Math.max(1, r.most - r.open)));
-  while (r.wait.length && r.open < r.most) { r.open++; send(r.wait.splice(0, size), r.more).finally(() => { r.open--; pump(r); }); }
+  while (r.wait.length && r.open < r.most) { r.open++; send(r.wait.splice(0, size), r.more).finally(() => { r.open--; pump(r); arrange(); }); }
 }
 async function send(parcels, more) {
   const left = new Set(parcels);
@@ -772,7 +772,7 @@ function brings(p) {
   if (by.id === 'dpd-uk' || p.own?.said && p.own.id === 'dpd-uk' || p.shop && /^dpd( uk| local)?$/i.test(by.name) && /\.co\.uk\//.test(p.link)) return 'dpd';
   return p.shop ? { bpost: 'bpost', arrowxl: 'arrow-xl' }[by.name?.toLowerCase()] : ['arrow-xl', 'bpost'].find(id => id === by.id);
 }
-/** The time of the last refresh, or of the driver's own signal: the page asks no more by itself. */
+/** The time of the last refresh, or of the driver's own signal: what is newer is not known here. */
 const asOf = t => t ? `as of ${midnight(t) === midnight(Date.now()) ? hour.format(t) : full(new Date(t).toISOString())}` : '';
 const stopsLeft = n => n === undefined ? '' : n ? `${n} stop${n === 1 ? '' : 's'} before you` : 'You are next';
 function away({ driver: a, home: b } = {}) {
@@ -872,7 +872,7 @@ function rides() { for (const [k, l] of live) if (!list.some(p => key(p) === k))
 document.addEventListener('parcels-live', e => { try { const d = JSON.parse(e.detail); hears.get(d.id)?.(d); hears.delete(d.id); } catch {} });
 document.addEventListener('parcels-shops', rides);
 
-/** "Refresh" on a line asks for that package alone; "Refresh all" for everything under way at once, and the shops for new orders. Nothing on loading, adding or coming back; by the clock only what `daily` finds. */
+/** "Refresh" on a line asks for that package alone; "Refresh all" for everything under way at once, and the shops for new orders. Nothing on loading, adding or coming back; by the clock only what `daily` finds, and at ten o'clock everything (`morning`). */
 const ASKED = 'parcels-asked'; let last; try { last = Number(localStorage.getItem(ASKED)); } catch {} last ||= Math.max(0, ...list.map(p => p.t || 0));
 function refresh(one) {
   if (one && asking(one)) return;
@@ -885,13 +885,14 @@ function refresh(one) {
     return arrange();
   }
   last = Date.now(); try { localStorage.setItem(ASKED, last); } catch {}
+  if (!over) { const held = new Promise(go => { over = go; }); navigator.locks.request(ALL, { mode: 'shared' }, () => held); }
   for (const p of list) { named.add(p); if (p.own && p.a?.stage !== 'delivered') p.own.t = 0; }
   if (script) feeds();
   queue(list.filter(p => p.a?.stage !== 'delivered' && !p.need)); for (const p of list) if (p.a?.stage === 'delivered') own(p);
   arrange();
 }
 /** The press is answered when nobody is asked any more: from then on nothing is asked. */
-const ends = () => { if (running && !going && !asked.size && !readings.size && !rounds.some(r => r.open || r.wait.length) && !list.some(p => p.busy || p.reading) && ![...live.values()].some(l => l.busy)) { running = false; const asked = [...named].filter(p => !p.of && p.a && list.includes(p)); asked.forEach(left); named.clear(); turns.clear(); daily(asked); renew(); } };
+const ends = () => { if (running && !going && !asked.size && !readings.size && !rounds.some(r => r.open || r.wait.length) && !list.some(p => p.busy || p.reading) && ![...live.values()].some(l => l.busy)) { running = false; over?.(); over = null; const asked = [...named].filter(p => !p.of && p.a && list.includes(p)); asked.forEach(left); named.clear(); turns.clear(); daily(asked); renew(); } };
 const left = p => post('api/note', { line: p.a.carriers.map((c, i) => c.id || !i && p.shop || 'unnamed'), stage: p.a.stage, from: stamp(p.a.dueFrom), to: stamp(p.a.due), scans: p.a.scans.length, script, turn: turns.has(p) }).catch(() => {});
 
 // ---- the day of delivery: a package under way is asked for by itself, every 60 to 120 minutes, within its hours every 15 to 30 ----
@@ -924,18 +925,33 @@ async function daily(anew = []) {
   for (const p of theirs) if (!asking(p)) { turns.add(p); refresh(p); }
   for (const p of list) if (next[key(p)]) mark(p);
 }
+
+// ---- every day at ten o'clock, by this computer's clock: what a press of "Refresh all" does ----
+// `ASKED` is the claim for all tabs, `ALL` a lock held while a "Refresh all" runs. `seen`: up to when this tab has looked. Loading sets it to now, so that ten o'clock has to come while the page is open.
+const ALL = 'parcels-all'; let seen = Date.now(), over = null;
+const ten = now => { const t = new Date(now); t.setHours(10, 0, 0, 0); if (t > now) t.setDate(t.getDate() - 1); return +t; };
+/** Looks once a minute; after a sleep of this computer, too. A "Refresh all" that runs just then, or was pressed since, is that day's. */
+async function morning() {
+  const now = Date.now(), at = ten(now); if (at <= seen || !navigator.onLine) return;
+  await navigator.locks.request(ASKED, async () => {
+    const asked = Number(localStorage.getItem(ASKED)) >= at || (await navigator.locks.query()).held.some(l => l.name === ALL);
+    seen = at; if (asked) return;
+    for (const p of list) turns.add(p);
+    refresh(); return new Promise(go => setTimeout(go, 50)); // As in `daily`: the other tabs have to see it stored.
+  });
+}
 let back = false; const renew = () => { if (back && !running) anew(); };
 
 // ---- a newer page: an open tab takes it by itself, once a minute it asks this page's own server for the version ----
 const VERSION = document.querySelector('meta[name=version]').content, TOOK = 'parcels-took', KEEPS = 'parcels-keeps'; let latest = VERSION;
-/** Loads the page anew: the text in the field, the opened lines and the place on the page stay. */
+/** Loads the page anew: the text in the field, the opened lines, the place on the page and a ten o'clock not yet asked for stay. */
 function anew() {
-  try { sessionStorage.setItem(KEEPS, JSON.stringify({ text: $('field').value, open: list.filter(p => rows.get(p)?.details.open).map(key), y: scrollY })); } catch {}
+  try { sessionStorage.setItem(KEEPS, JSON.stringify({ text: $('field').value, open: list.filter(p => rows.get(p)?.details.open).map(key), y: scrollY, seen })); } catch {}
   location.reload();
 }
 function keeps() {
   let had; try { had = JSON.parse(sessionStorage.getItem(KEEPS)); sessionStorage.removeItem(KEEPS); } catch {} if (!had) return;
-  if (had.text) $('field').value = had.text;
+  seen = had.seen || seen; if (had.text) $('field').value = had.text;
   for (const p of list) if (had.open.includes(key(p)) && rows.get(p)) rows.get(p).details.open = true;
   setTimeout(() => scrollTo(0, had.y), 100);
 }
@@ -1039,8 +1055,8 @@ const INSTALL = 'parcels-install';
 document.addEventListener('click', e => { if (e.target.closest?.('a[href="/shops.user.js"]')) try { sessionStorage.setItem(INSTALL, Date.now()); } catch {} });
 document.addEventListener('visibilitychange', () => { try { back = !document.hidden && !upToDate && Date.now() - sessionStorage.getItem(INSTALL) < 10 * MIN; } catch {} renew(); if (!document.hidden) newer(); });
 addEventListener('hashchange', arrive);
-addEventListener('storage', e => { if (e.key === KEY && !list.some(p => p.busy || p.reading)) { for (const r of rows.values()) r.li.remove(); rows.clear(); list = load().map(mended); list.forEach(draw); } });
-setInterval(() => { for (const p of list) if (!p.busy) draw(p); rides(); daily(); newer(); }, MIN); // How long ago a thing was, and whose turn it is on its day of delivery.
+addEventListener('storage', e => { if (e.key === ASKED) { last = Number(e.newValue) || last; arrange(); } if (e.key === KEY && !list.some(p => p.busy || p.reading)) { for (const r of rows.values()) r.li.remove(); rows.clear(); list = load().map(mended); list.forEach(draw); } });
+setInterval(() => { for (const p of list) if (!p.busy) draw(p); rides(); morning().then(() => daily()); newer(); }, MIN); // How long ago a thing was, ten o'clock, and whose turn it is on its day of delivery.
 list.forEach(mended); list.forEach(draw); place(); keeps(); arrive(); tell('parcels-page'); daily(list.filter(p => next[key(p)] <= Date.now()));
 if (location.hostname === 'localhost') $('share').hidden = true; // No other device reaches this address.
 setTimeout(() => { settled = true; newer(); offer(list.find(inOrder)); if (!reads) for (const p of list) if (wants(p).length) draw(p); }, 1500);

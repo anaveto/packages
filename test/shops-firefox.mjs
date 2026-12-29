@@ -6,6 +6,7 @@
 // READ=fedex:046829870090,speedy:… reads these companies' real pages in a background tab instead; the server is a stand-in that says the company refused.
 // What a page names further on, as YunExpress the last company's number (READ=yunexpress:YT1590410247241672), is asked for real at the page's own server on 8410.
 // TURNS=1 READ=fedex:046829870090 is a day of delivery in a background tab, about ten minutes: the page's clock runs 15 times as fast, its timers do not; at the sixth question FedEx has the package.
+// TEN=1 READ=fedex:046829870090 is ten o'clock in a background tab, about three minutes: the page's clock starts at 9:58; what is asked at 10:00 finds the package at FedEx.
 // FIREFOX_BINARY: a Firefox of its own, never the user's, and of another kind than the default browser (https://www.mozilla.org/firefox/, or its Developer Edition); GECKODRIVER: https://github.com/mozilla/geckodriver/releases; the .xpi: https://addons.mozilla.org/firefox/addon/violentmonkey/.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -32,12 +33,12 @@ const noisy = s => s.replace('// @connect      amazon.fr', '// @connect      127
   .replace('const heard = (url, status, body) => { try {', "const heard = (url, status, body) => { try { if (c.answer.test(new URL(url, location.href).href)) note('heard', status, body?.length);").replace("kept.since ??= Date.now();\n  } catch {} };", "kept.since ??= Date.now();\n  } catch (e) { note('error', e); } };");
 /** FRONT=1: the company's tab in front. NOHOOK=1: the page's own functions stay untouched; what it shows is noted after 14 s. */
 const still = s => (process.env.FRONT ? s = s.replace('{ active: false, insert', '{ active: true, insert') : 0, process.env.NOHOOK) ? s.replace('const proto = page.XMLHttpRequest.prototype, open = proto.open,', 'const proto = {}, open = 0,').replace('page.fetch = out(', '({}).fetch = out(').replace('  // The page\'s own questions go out', "  setTimeout(() => note('shows', (document.body?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 260)), 14000);\n  // The page's own questions go out") : s;
-const TURNS = process.env.TURNS, FAST = 'const REAL = Date, from = REAL.now(); Date = class extends REAL { constructor(...a) { a.length ? super(...a) : super(from + (REAL.now() - from) * 15); } static now() { return from + (REAL.now() - from) * 15; } };', hash = t => `'sha256-${createHash('sha256').update(t).digest('base64')}' `;
+const TEN = process.env.TEN, TURNS = process.env.TURNS || TEN, FAST = TEN ? 'const REAL = Date, by = new REAL().setHours(9, 58, 0, 0) - REAL.now(); Date = class extends REAL { constructor(...a) { a.length ? super(...a) : super(REAL.now() + by); } static now() { return REAL.now() + by; } };' : 'const REAL = Date, from = REAL.now(); Date = class extends REAL { constructor(...a) { a.length ? super(...a) : super(from + (REAL.now() - from) * 15); } static now() { return from + (REAL.now() - from) * 15; } };', hash = t => `'sha256-${createHash('sha256').update(t).digest('base64')}' `;
 const FRONT = `<title>Front</title><p>front<script>const say = w => fetch('/said', { method: 'POST', body: JSON.stringify(['front', w, document.visibilityState, document.hasFocus()]) }); say('loaded'); document.onvisibilitychange = () => say('changed'); setInterval(() => say('still'), 120000);</script>`;
 let asks = 0, hours;
 /** TURNS: a package due today, by the page's own clock, which it sends with each question. */
 function dueToday(q, parcels) {
-  const now = Number(q.headers['x-now']), iso = m => new Date(now + m * 60000).toISOString(), last = ++asks >= 6; hours ??= [iso(-20), iso(200)];
+  const now = Number(q.headers['x-now']), iso = m => new Date(now + m * 60000).toISOString(), last = ++asks >= (TEN ? 2 : 6); hours ??= [iso(-20), iso(200)];
   console.log(new Date().toISOString().slice(11, 19), 'asked', asks, 'page clock', iso(0).slice(11, 16), 'hidden', q.headers['x-hidden'], q.headers['x-title']);
   return parcels.map((p, i) => JSON.stringify({ v: 3, i, stage: 'in_transit', scans: [{ time: iso(-300), text: 'On the way', by: last ? 'FedEx' : 'Example' }], carriers: [last ? { id: 'fedex', name: 'FedEx' } : { id: 'example', name: 'Example' }], ...(last && { silent: ['FedEx'] }), also: [], due: hours[1], dueFrom: hours[0], dueBy: 'example', todo: '', again: 30 }) + '\n').join('');
 }
