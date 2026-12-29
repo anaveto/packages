@@ -18,10 +18,10 @@ const server = createServer(async (request, response) => {
   const path = request.url.split('?')[0], answer = code => { response.statusCode = code; response.end(); };
   // A name on the web that leads to this computer is another site's page: it gets nothing.
   if (host === '127.0.0.1' && !/^(localhost|127\.0\.0\.1):\d+$/.test(request.headers.host)) return answer(403);
-  // Each open tab asks this once a minute: it is no use of the page and does not keep the program from its rest. The log names each version once.
+  // Each open tab asks this once a minute: it is no use of the page and does not keep the program from its rest. The log names each version, and each number of delivered packages in the tab's name, once.
   if (path === '/version') {
-    const newest = /<meta name="version" content="(\w+)">/.exec(readFileSync(new URL('index.html', import.meta.url), 'utf8'))?.[1] ?? '', has = /^\w{12}$/.exec(new URL(request.url, 'http://x').searchParams.get('has'))?.[0];
-    if (has && !told.has(has + newest)) { told.add(has + newest); console.error(`${new Date().toISOString()} a tab holds ${has === newest ? 'the newest page' : `an older page than ${newest}`}, ${has}`); }
+    const newest = /<meta name="version" content="(\w+)">/.exec(readFileSync(new URL('index.html', import.meta.url), 'utf8'))?.[1] ?? '', asks = new URL(request.url, 'http://x').searchParams, has = /^\w{12}$/.exec(asks.get('has'))?.[0], done = /^\d{1,3}$/.exec(asks.get('done'))?.[0] ?? '-', line = `${has} ${newest} ${done}`;
+    if (has && !told.has(line)) { told.add(line); console.error(`${new Date().toISOString()} a tab holds ${has === newest ? 'the newest page' : `an older page than ${newest}`}, ${has}, and counts ${done} delivered`); }
     response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); return response.end(newest);
   }
   open++; clearTimeout(rest);

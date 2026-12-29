@@ -240,6 +240,30 @@ test('a shop names whom it gave the parcel to: the head and a button name who br
   ]);
   assert.ok((await w.page.locator('.panel a.out').evaluateAll(all => all.map(a => a.href))).filter(h => /evri/.test(h)).every(h => h.includes(EVRI))); assert.deepEqual(w.errors, []); await w.context.close();
 });
+test('delivered by one company stays delivered, whatever another writes later of the way; the tab counts it; its own later word counts', async () => {
+  const scan = (time, text, stage, by = 'Evri UK') => ({ time: `2026-12-28T${time}:00Z`, text, stage, by }), firm = { id: 'evri-uk', name: 'Evri UK' }, way = [scan('12:00', 'With your courier', 'out_for_delivery')], there = [scan('18:50', 'Delivered', 'delivered'), ...way];
+  let days = [['Today', [['11:20 am', 'Out for delivery']]]], says = { stage: 'out_for_delivery', scans: way };
+  const w = await open({ shop: () => pages.track({ order: order(1), code: 'OUT_FOR_DELIVERY', promise: 'Arriving today', item: 'Lamp', company: 'VOC', number: EVRI, days }), track: () => says.scans ? { carriers: [firm], also: [], due: '', ...says } : { why: 'refused', carriers: [firm] } });
+  const look = async () => { await w.page.waitForFunction(() => !running && !list.some(p => p.busy || p.going)); await w.page.waitForTimeout(200); return [await w.page.title(), ...await w.page.evaluate(() => { const l = document.querySelector('summary'), c = q => l.querySelector(q)?.textContent; return [l.closest('section').querySelector('h2').textContent, c('.due'), c('.news')]; })]; }, again = async () => { await w.page.locator('.again').click(); await w.page.waitForTimeout(100); };
+  const good = ['(1) Packages', 'Delivered', 'today, 18:50', 'Delivered'];
+  await w.paste(link(1)); assert.deepEqual((await look()).slice(0, 2), ['Packages', 'Out for delivery']);
+  says = { stage: 'delivered', scans: there }; await again(); assert.deepEqual(await look(), good, 'the company says so');
+  days = [['Today', [['7:20 pm', 'Out for delivery'], ['11:20 am', 'Out for delivery']]]]; await again(); assert.deepEqual(await look(), good, 'the shop writes later'); assert.equal((await w.saved())[0].a.scans.length, 4);
+  says = {}; await again(); assert.deepEqual(await look(), good, 'the company does not answer this time');
+  // As an older page has stored it: right as soon as it is loaded, with no question.
+  const asked = w.sent.filter(b => /"parcels"/.test(b)).length; await w.page.evaluate(() => { const l = JSON.parse(localStorage.getItem('parcels')); l[0].a.stage = 'out_for_delivery'; l[0].a.due = '2026-12-28'; localStorage.setItem('parcels', JSON.stringify(l)); }); await w.page.reload(); assert.deepEqual(await look(), good, 'loaded'); assert.equal(w.sent.filter(b => /"parcels"/.test(b)).length, asked);
+  says = { stage: 'in_transit', scans: [scan('19:40', 'Back at the depot', 'in_transit'), ...there] }; await again(); assert.deepEqual((await look()).slice(0, 2), ['Packages', 'Not yet delivered'], 'the same company takes it back');
+  // Each pair, each way an answer comes in: the shop, a company's own page, the company further on, the server's one answer of two.
+  assert.deepEqual(await w.page.evaluate(() => {
+    const s = (h, by, stage, text = stage) => ({ time: `2026-12-28T${h}:00Z`, by, stage, text }), end = a => { const p = { n: 'x', added: 1, ...a }; if (p.own) rejoin(p); settle(p); return p.a.stage; }, base = (stage, ...scans) => ({ stage, scans, carriers: [{ name: 'A' }, { name: 'DHL' }], also: [], due: '2026-12-28' });
+    return [
+      end({ a: base('out_for_delivery', s('15:30', 'A', 'out_for_delivery'), s('14:15', 'B', 'delivered')) }), end({ a: base('in_transit', s('15:30', 'B', 'in_transit'), s('14:15', 'A', 'delivered')) }),
+      end({ a: base('out_for_delivery', s('15:30', 'A', 'out_for_delivery')), own: { id: 'dhl', t: 1, said: { stage: 'delivered', scans: [{ time: '2026-12-28T14:15:00Z', text: 'Left at the door' }], due: '' } } }), end({ a: base('out_for_delivery', s('14:15', 'A', 'out_for_delivery'), s('14:15', 'A', 'delivered')) }),
+      end({ a: base('returned', s('15:30', 'A', 'returned'), s('14:15', 'B', 'delivered')) }), end({ a: { ...base('exception', s('15:30', 'A', undefined), s('14:15', 'B', 'delivered')), told: 'exception', code: 'CANCELLED' } }), end({ a: base('in_transit', s('15:30', 'B', 'in_transit'), s('14:15', 'B', 'delivered')) }),
+    ];
+  }), ['delivered', 'delivered', 'delivered', 'delivered', 'returned', 'exception', 'in_transit']);
+  assert.deepEqual(w.errors, []); await w.context.close();
+});
 test('two answers on the day of delivery: hours count before the day alone, the company\'s day before the shop\'s, an estimate only where the shop names none', async () => {
   const cases = [['today', { due: '2026-12-28T21:30', dueFrom: '2026-12-28T20:30' }, 'due today, 20:30–21:30'], ['today 9 PM - 10 PM', { due: '2026-12-28' }, 'due today, 21:00–22:00'], ['today 9 PM - 10 PM', { due: '2026-12-28T21:30', dueFrom: '2026-12-28T20:30' }, 'due today, 20:30–21:30'],
     ['tomorrow', { due: '2026-12-31' }, 'due Thu 31 Dec'], ['tomorrow', { due: '2026-12-31', dueEst: true }, 'due tomorrow'], ['tomorrow', { due: '' }, 'due tomorrow'], ['', { due: '2026-12-31', dueEst: true }, 'est. Thu 31 Dec']];

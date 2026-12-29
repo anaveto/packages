@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-910v7xwPKdbBT3p8XwzRw9AHNaGQL+dBq9VAz9cADEI='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-DYprCYMN/y4uak+Pdw/JJ/ggFmAgCqFBFZSn4wMPY3c='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="2fb542e3d62a">
+<meta name="version" content="8d1ccfceb813">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -127,6 +127,15 @@ const finer = ({ a }) => {
   return FINER[among.find(k => FINER[k][1].test(said))]?.[0];
 };
 const BACK = ['Cancelled', 'Returned', 'Returning'];
+/** The scan by which a company says "delivered", unless the same company has written since. */
+const handed = a => a.scans.find(s => s.stage === 'delivered' && !a.scans.some(t => t.by === s.by && t.stage !== 'delivered' && date(t.time) > date(s.time)));
+/** Delivered by one company stays delivered, whatever another writes later of the way: a shop can tell of "Out for delivery" after it. */
+function settle(p) {
+  const a = p.a; if (!a || a.stage !== 'delivered' && (a.stage === 'returned' || !handed(a) || BACK.includes(finer(p)))) return;
+  Object.assign(a, { stage: 'delivered', todo: '', due: '', dueFrom: undefined, dueBy: undefined, dueEst: undefined, dueTold: undefined });
+}
+/** The scan that a line shows: the newest, on a delivered one the delivery. */
+const tells = p => p.a?.stage === 'delivered' && handed(p.a) || p.a?.scans[0];
 const GROUPS = ['Delivered', 'Out for delivery', 'Needs you', 'Not yet delivered', 'No answer yet'];
 const FIRST = ['failed_attempt', 'ready_for_pickup', 'exception'];
 
@@ -174,7 +183,7 @@ const due = p => {
   const to = lands(p), a = dated(p), from = to && date(a.dueFrom);
   const name = d => ({ 0: 'today', 1: 'tomorrow' })[daysTo(d)] ?? (Math.abs(daysTo(d)) < 330 ? week : year).format(d);
   // Delivered: the day and hour it was. Under way with no day named: said, not left empty.
-  if (p.a?.stage === 'delivered') { const at = p.a.scans[0]?.time, d = date(at); return d ? name(d) + (dayOnly(at) ? '' : ', ' + hour.format(d)) : ''; }
+  if (p.a?.stage === 'delivered') { const at = tells(p)?.time, d = date(at); return d ? name(d) + (dayOnly(at) ? '' : ', ' + hour.format(d)) : ''; }
   if (!to) return undated(p) ? 'no day yet' : p.a?.stage === 'ready_for_pickup' ? 'to collect' : p.a?.stage === 'out_for_delivery' && daysTo(newest(p)) === 0 ? 'today' : '';
   if (daysTo(to) < 0) return daysTo(to) < -60 ? '' : 'was due ' + day.format(to);
   const one = !from || daysTo(from) === daysTo(to), hours = dayOnly(a.due) || !one && from ? '' : from && !dayOnly(a.dueFrom) ? `, ${hour.format(from)}–${hour.format(to)}` : `, by ${hour.format(to)}`;
@@ -245,7 +254,7 @@ function state(p) {
 const fresh = p => Date.now() - newest(p) < 30 * 1440 * MIN;
 const group = p => p.a?.stage === 'delivered' ? 0 : p.a?.stage === 'out_for_delivery' ? 1 : p.a && (p.a.todo || FIRST.includes(p.a.stage) && ![...BACK, 'Delayed'].includes(state(p)[0])) && fresh(p) || (p.need || ['script', 'signin'].includes(lock(p))) && !p.a ? 2 : p.a ? 3 : 4;
 const rank = p => p.a?.todo ? 0 : p.a ? 1 + FIRST.indexOf(p.a.stage) : 9;
-const newest = p => +(date(p.a?.scans[0]?.time) || p.added || 0);
+const newest = p => +(date(tells(p)?.time) || p.added || 0);
 
 // ---- drawing ----
 const rows = new Map();
@@ -257,7 +266,7 @@ const sentence = s => [s?.text, s?.text?.endsWith(s.place) ? '' : once(s?.place)
 /** Whether somebody has to sign for the parcel, as a company of it or the shop says. */
 const signs = p => !!(p.a?.sign || p.own?.sign);
 function line(p) {
-  const [word, colour] = state(p), scan = p.a?.scans[0];
+  const [word, colour] = state(p), scan = tells(p);
   const old = p.a && p.f && p.a.stage !== 'delivered';
   const news = p.a ? p.a.todo || sentence(scan) : lock(p) === 'signin' ? '' : why(p);
   const text = (cls, t) => el('span', { className: cls, textContent: t, title: t }), road = onRoad(p);
@@ -323,6 +332,7 @@ function panel(p) {
 
 function draw(p) {
   if (p.of) { const to = list.find(q => key(q) === p.of); if (to) { onto(to); draw(to); } return; }
+  settle(p);
   let r = rows.get(p);
   if (!r) {
     const again = button('Refresh', () => refresh(p), 'again'), summary = el('summary', {}, again), details = el('details', {}, summary);
@@ -542,8 +552,10 @@ function heard(p, d) {
     // The same parcel, pasted before by its number alone: one line, with the user's name for it.
     const bare = p.num && list.find(q => !q.shop && q.n === p.num);
     if (bare) { p.name ||= bare.name; if (rows.get(bare)?.details.open) rows.get(p).details.open = true; drop(bare); }
-    const other = d.company && d.company !== name ? d.company : undefined, had = p.num === p.a?.also?.[0] ? p.a?.carriers.slice(1).filter(c => c.id) : [];
-    p.a = { stage: d.stage, told: d.stage, code: d.code, scans: timed(d.scans.map(s => ({ ...s, by: name }))), due: d.due, dueFrom: d.dueFrom, carriers: [{ name }, ...(had?.length ? had : other ? [{ name: other }] : [])], url: p.link, also: p.num ? [p.num] : [], ...(d.signature === true ? { sign: true } : {}) }; p.t = Date.now(); p.f = null; p.listed = undefined;
+    const other = d.company && d.company !== name ? d.company : undefined, same = p.num === p.a?.also?.[0], had = same ? p.a?.carriers.slice(1).filter(c => c.id) : [];
+    // What the company that delivered it has said is kept: it may not answer this time.
+    const kept = same && p.a && handed(p.a) && handed(p.a).by !== name ? p.a.scans.filter(s => s.by !== name) : [];
+    p.a = { stage: d.stage, told: d.stage, code: d.code, scans: [...timed(d.scans.map((s, i) => ({ ...s, by: name, ...(d.stage === 'delivered' && !i ? { stage: 'delivered' } : {}) }))), ...kept].sort((a, b) => +(date(b.time) || 0) - +(date(a.time) || 0)), due: d.due, dueFrom: d.dueFrom, carriers: [{ name }, ...(had?.length ? had : other ? [{ name: other }] : [])], url: p.link, also: p.num ? [p.num] : [], ...(d.signature === true ? { sign: true } : {}) }; p.t = Date.now(); p.f = null; p.listed = undefined;
     rejoin(p); if (p.num && (other || p.shop !== 'amazon') && d.stage !== 'delivered') follow(p, other || name);
   }
   save(); draw(p);
@@ -564,9 +576,10 @@ async function follow(p, company) {
     if (answer.scans) answer.scans = timed(answer.scans);
     if (shared) { p.busy = false; if (answer.scans) { p.a = { ...answer, url: p.link }; p.t = Date.now(); p.f = null; } else p.f = answer; }
     else if (answer.scans?.length) {
-      const at = s => +(date(s.time) || 0), newer = at(answer.scans[0]) > at(p.a.scans[0] || {});
-      p.a = { ...p.a, stage: newer ? answer.stage : p.a.stage, ...(narrower(answer, p.a) ? { due: answer.due, dueFrom: answer.dueFrom, dueEst: answer.dueEst } : {}), ...(answer.sign ? { sign: true } : {}), scans: [...p.a.scans, ...answer.scans].sort((a, b) => at(b) - at(a)).filter((s, i, all) => p.shop === 'amazon' || !at(s) || !i || Math.floor(at(s) / MIN) !== Math.floor(at(all[i - 1]) / MIN)) };
+      const at = s => +(date(s.time) || 0), says = new Set(answer.scans.map(s => s.by)), had = p.a.scans.filter(s => s.by === p.a.carriers[0].name || !says.has(s.by)), newer = at(answer.scans[0]) > at(had[0] || {});
+      p.a = { ...p.a, stage: newer ? answer.stage : p.a.stage, ...(narrower(answer, p.a) ? { due: answer.due, dueFrom: answer.dueFrom, dueEst: answer.dueEst } : {}), ...(answer.sign ? { sign: true } : {}), scans: [...had, ...answer.scans].sort((a, b) => at(b) - at(a)).filter((s, i, all) => p.shop === 'amazon' || !at(s) || !i || Math.floor(at(s) / MIN) !== Math.floor(at(all[i - 1]) / MIN)) };
     }
+    settle(p);
     if (!shared) {
       // Who answered, or whom the shop names, each with its page.
       const firms = answer.scans?.length ? (answer.carriers || []).filter(c => c.name !== p.a.carriers[0].name) : its?.sure ? [its] : [];
@@ -673,6 +686,7 @@ function rejoin(p) {
   // One event that two companies tell of stands once, in the words of the one whose page was read: for each of its scans one passed-on scan of the same minute goes, or of an hour beside it, the likest in words.
   for (const off of [0, 60]) for (const t of left) { const [twin] = others.filter(s => s.g && beside(s, t, off)).sort((x, y) => alike(y, t) - alike(x, t)); if (twin) { others.splice(others.indexOf(twin), 1); left.delete(t); } }
   const top = l => Math.max(0, ...l.map(at)), old = l => Math.min(...l.map(at).filter(Boolean));
+  if (d.stage === 'delivered') for (const s of theirs) if (at(s) === top(theirs)) s.stage = 'delivered';
   // The server may have heard of a newer scan of this company since its page was read.
   const since = a.scans.filter(s => s.by === name && at(s) > top(theirs) + 61 * MIN && !theirs.some(t => same(s, t))), rest = [...others, ...since], first = top(theirs) >= top(rest);
   const carriers = a.carriers.some(c => c.name === name) ? a.carriers : others.length && old(theirs) < old(others) ? [{ id, name }, ...a.carriers] : [...a.carriers, { id, name }];
@@ -680,7 +694,7 @@ function rejoin(p) {
   const due = stage === 'delivered' ? { due: '', dueFrom: undefined, dueBy: undefined, dueEst: undefined, dueTold: undefined } : d.due && !tighter(a, d) && (last || !a.due || a.dueEst || tighter(d, a)) ? { due: d.due, dueFrom: d.dueFrom, dueBy: id, dueEst: last && !d.est ? undefined : true, dueTold: undefined }
     : !d.due && a.dueBy === id && !a.dueTold ? { due: '', dueFrom: undefined, dueBy: undefined, dueEst: undefined } : {};
   p.a = { ...a, carriers, stage, scans: [...theirs, ...rest].sort((x, y) => at(y) - at(x)), silent: silent?.length ? silent : undefined, ...due, todo: top(theirs) > top(rest) ? '' : a.todo };
-  p.f = p.need = p.bad = null; p.t ||= Date.now(); onto(p);
+  p.f = p.need = p.bad = null; p.t ||= Date.now(); settle(p); onto(p);
 }
 /** The companies of an answer, or of the number where none came. */
 const firms = q => q.a?.carriers?.length ? q.a.carriers : (q.f?.carriers?.length ? q.f.carriers : q.c ? [q.c] : []).map(c => ({ ...c, url: c.url || q.f?.url }));
@@ -703,6 +717,7 @@ function onto(p) {
   Object.assign(p.a, { scans: [...mine, ...b.scans].sort((x, y) => at(y) - at(x)), stage: b.stage === 'delivered' || newer ? b.stage : a.stage, todo: newer ? b.todo : a.todo, ...(b.sign ? { sign: true } : {}) });
   if (p.a.stage === 'delivered') Object.assign(p.a, { due: '', dueFrom: undefined, dueEst: undefined, dueTold: undefined });
   else if (b.due && (narrower(b, a) || a.dueEst)) Object.assign(p.a, { due: b.due, dueFrom: b.dueFrom, dueBy: b.dueBy, dueEst: b.dueEst, dueTold: b.dueTold });
+  settle(p);
 }
 /** Whose page is read for the company. */
 const whose = id => id === 'usps' || id === 'sf-express' ? 'The page of parcelsapp' : `${PAGES[id]}'s own page`;
@@ -924,7 +939,7 @@ function keeps() {
 }
 /** Not while somebody is asked or types, a message with its button stands, or a driver is on the map, whose place is kept nowhere. The same version is tried again after ten minutes at the earliest. */
 async function newer() {
-  if (latest === VERSION) try { const r = await fetch('version?has=' + VERSION), v = r.ok && /^\w{12}$/.exec(await r.text())?.[0]; if (v) latest = v; } catch {}
+  if (latest === VERSION) try { const r = await fetch(`version?has=${VERSION}&done=${parseInt(document.title.slice(1)) || 0}`), v = r.ok && /^\w{12}$/.exec(await r.text())?.[0]; if (v) latest = v; } catch {}
   if (latest === VERSION || running || unsaved(document) || $('say').childElementCount || [...live.values()].some(l => l.on) || !document.hidden && /^(?:INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.value) return;
   try { const [v, t] = JSON.parse(sessionStorage.getItem(TOOK)) || []; if (v === latest && t > Date.now() - 10 * MIN) return; sessionStorage.setItem(TOOK, JSON.stringify([latest, Date.now()])); } catch { return; }
   anew();
