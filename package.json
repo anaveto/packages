@@ -1,0 +1,24 @@
+{
+  "name": "packages",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One web page for any number of packages, whichever company carries them",
+  "type": "module",
+  "engines": {
+    "node": ">=26.15 || >=24.24 <25"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepare": "node build.mjs",
+    "start": "node server.mjs",
+    "test": "node --test test/find.test.mjs test/shops.test.mjs test/live.test.mjs",
+    "test:page": "node test/page.mjs && node test/steps.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "universal-parcel-scraper": "0.1841.6"
+  },
+  "devDependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

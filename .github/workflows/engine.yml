@@ -1,0 +1,30 @@
+# Companies change their sites; the engine follows them. Once a month its newest version that has stood for a week.
+name: Newer engine
+on:
+  schedule: [{ cron: '17 5 3 * *' }]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts && npm run build && echo "BEFORE=$(node test/alive.mjs)" >> "$GITHUB_ENV"
+      # Only forward: the version in use can itself be younger than a week.
+      - run: |
+          old=$(node -p "require('./package.json').dependencies['universal-parcel-scraper']")
+          npm install --ignore-scripts --save-exact --before="$(date -u -d '7 days ago' +%F)" universal-parcel-scraper@latest
+          new=$(node -p "require('./package.json').dependencies['universal-parcel-scraper']")
+          if [ "$(printf '%s\n' "$old" "$new" | sort -V | tail -1)" = "$old" ]; then git checkout package.json package-lock.json && npm ci --ignore-scripts; fi
+      - run: npx playwright-core install --with-deps firefox
+      - run: npm run build && npm test && echo "AFTER=$(node test/alive.mjs)" >> "$GITHUB_ENV"
+      # A version with which clearly fewer companies answer is not taken.
+      - run: echo "$BEFORE companies before, $AFTER after" && test "$AFTER" -gt 0 && test $((AFTER * 10)) -ge $((BEFORE * 8))
+      - run: |
+          git diff --quiet package.json && exit 0
+          git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -m "Engine $(node -p "require('./package.json').dependencies['universal-parcel-scraper']")" package.json package-lock.json index.html
+          git push

@@ -1,0 +1,27 @@
+[build]
+  command = "npm run build"
+  publish = "site"
+  environment = { NODE_VERSION = "24" }
+  # A publish costs 15 of the month's 300 credits: none for a change the page does not show.
+  ignore = "[ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':!README.md' ':!docs' ':!test' ':!.github'"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+
+# A production deploy costs 15 credits, a branch deploy none: the page and the user script come from the branch deploy
+# "page" of this project, so a change of these two costs nothing. "/api" stays here: a rewritten request ends after 26 s.
+[[redirects]]
+  from = "/"
+  to = "https://page--parcels-7q3k.netlify.app/"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/shops.user.js"
+  to = "https://page--parcels-7q3k.netlify.app/shops.user.js"
+  status = 200
+  force = true

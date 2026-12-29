@@ -1,0 +1,22 @@
+// Pages written by hand after the structure of the shops' own: made-up orders, numbers and places. The day is 28 December 2026.
+const html = (lang, body) => `<!doctype html><html lang="${lang}"><head><title>x</title></head><body>${body}</body></html>`;
+/** Amazon's tracking page. days: [[day in words, [[time, text, place], ...]], ...] */
+export const track = ({ lang = 'en-gb', order, shipment = 'Sa1', code, exception, promise, zone, company, number, steps = [], days = [], item = 'Desk lamp, brass', token = 'tok/en+1234567==', state }) => html(lang, `
+<script>var csrfToken = '${token}';</script>
+<script type="a-state" data-a-state='{"key":"page-state"}'>${JSON.stringify({ orderId: order, shipmentId: shipment, packageIndex: 0, shortStatus: code, exceptionStateIdentifier: exception ?? 'NONE', progressTracker: { lastReachedMilestone: code }, promise: { promiseMessage: promise }, timezone: zone, ...state })}</script>
+<div id="topContent-container"><h1 class="pt-promise-main-slot">${promise}</h1><a href="/dp/B000000000"><img alt="${item}"></a>
+${steps.map(s => `<div class="pt-status-milestone-label"> ${s} </div>`).join('')}<p>Jane Example, 1 Example Street</p>${number ? `<div class="pt-delivery-card-trackingId">Tracking ID: ${number}</div>` : ''}</div>
+<div id="tracking-events-container"><div class="tracking-event-carrier-header"><h2>${company ?? ''}</h2></div>${days.map(([day, scans]) => `<div class="a-row"><div class="a-row tracking-event-date-header"><span class="tracking-event-date">${day}</span></div>
+${scans.map(([time, text, place = '']) => `<div class="a-row a-spacing-large"><span class="tracking-event-time">${time}</span><span class="tracking-event-message">${text}</span><span class="tracking-event-location">${place}</span></div>`).join('')}</div>`).join('')}</div>`);
+const link = (order, shipment, index = 0) => `/progress-tracker/package/ref=ppx_yo_dt_b_track_package?_encoding=UTF8&amp;itemId=ab&amp;orderId=${order}&amp;packageIndex=${index}&amp;shipmentId=${shipment}`;
+const card = (order, boxes) => `<div class="order-card js-order-card"><p>Order # ${order} <a href="/your-orders/order-details?orderID=${order}&amp;ref=ppx_yo2ov_dt_b_fed_order_details">View order details</a></p>${boxes.map(([status, shipment, item], i) => `<div class="delivery-box"><span class="delivery-box__primary-text">${status}</span><div class="yohtmlc-product-title">${item}</div>${shipment ? `<a href="${link(order, shipment, i)}">Track</a>` : ''}</div>`).join('')}</div>`;
+export const orders = (cards, next = '', lang = 'en-gb') => html(lang, cards.map(c => card(...c)).join('') + (next && `<ul class="a-pagination"><li class="a-last"><a href="${next}">Next</a></li></ul>`));
+export const encrypted = html('en-gb', '<div class="order-card js-order-card"><div class="csd-encrypted-sensitive">x</div></div>');
+export const signin = html('en-gb', '<form name="signIn"><input name="email"></form>');
+export const robot = html('en', '<form action="/errors/validateCaptcha"><input id="captchacharacters"></form>');
+export const busy = html('en', '<h1>503 - Service Unavailable Error</h1>');
+/** eBay's order page: one object in a script. cards: [[company, number, steps done of 3], ...] */
+export const ebay = cards => html('en', `<script>window.__APP_INITIAL_STATE__ = ${JSON.stringify({ note: 'a }; and a " inside', modules: { shipment: { containers: [{ cards: cards.map(([company, number, done]) => ({ trackingSection: { dataItems: [company, number].map(text => ({ values: [{ textSpans: [{ text }] }] })) }, deliveryStepper: { steps: ['Paid', 'Posted', 'Delivered'].map((text, i) => ({ title: { textSpans: [{ text }] }, stepStatus: i < done ? 'COMPLETED' : 'UPCOMING' })) } })) }] } } })};window.__ROUTE__ = {"page":"details"};</script>`);
+export const ebayList = rows => html('en', rows.map(([order, status, item]) => `<div class="m-order-card"><span class="primaryMessage">${status}</span><h3 class="title-heading">${item}</h3><a href="https://order.ebay.co.uk/ord/show?orderId=${order}">Order</a></div>`).join(''));
+/** AliExpress's answer on an order. lines: [[number, company, item, [[ms, title, text], ...]], ...] */
+export const ali = lines => ({ module: { trackingDetailLineList: lines.map(([mailNo, logisticsCarrierName, itemTitle, scans, eta]) => ({ mailNo, logisticsCarrierName, ...(eta && { etaInfo: { beginEtaTime: eta[0], endEtaTime: eta[1] } }), packageItemList: [{ itemTitle }], detailList: scans.map(([time, trackingName, trackingDetailDesc]) => ({ time, trackingName, trackingDetailDesc })) })) } });

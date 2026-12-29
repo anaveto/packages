@@ -1,0 +1,70 @@
+# Packages
+
+One web page on which every package stands with its state, any number at once, whichever company carries it.
+
+![The page with public tracking numbers](docs/page.png)
+
+Press "Refresh all" and the companies are asked, all at once, or "Refresh" on a line for that package alone. By itself the page asks only for a package on its day of delivery. Paste one number, a hundred of them, links from companies or shops, Amazon "Share tracking" links or a whole shipping email. Each package gets one line: state, name, companies, day of delivery, whether someone has to sign for it, the last scan. Delivered packages stand first, then what needs you: pick-up, import charges, a missing postcode. A tap on a line opens the history, the company's page and a field for your own name.
+
+## Run it
+
+Node.js 26.15 or newer, or 24.24 or newer of 24 (older ones can take all memory, [nodejs/node#67363](https://github.com/nodejs/node/issues/67363)):
+
+```sh
+npm install
+npm start
+```
+
+The page is then at http://localhost:8410. `PORT` and `HOST` change the address; the page has no password, so `HOST` should name a private network only.
+
+On a Mac, `./mac.sh` in place of `npm start` keeps the page there: after each login, at the same address, with no window. The server takes about 60 MB and reads the engine (250 MB more) when the page is opened; ten minutes after the last question it ends and launchd starts it again without. Past 2000 MB (`MOST_MB`) it ends itself at once; 194 packages asked together take about 1000. Once a day it takes what is new on GitHub's `main`, such as the newer engine of the monthly job. `./mac.sh off` takes it away; what goes wrong stands in `~/Library/Logs/parcels.log`. A change of the page or the script is there at the next load, one of the server after `./mac.sh` or ten minutes of rest.
+
+`npm test` checks the reading of numbers, without the network. `npm run test:page` goes through the page in Chrome, WebKit and Firefox (`--at ADDRESS` takes one that is online; `npx playwright-core install chromium-headless-shell webkit firefox`) and asks real companies about public numbers. `node test/alive.mjs` counts how many of some 30 companies answer; a monthly job takes a newer engine only if about as many do as before.
+
+## How it works
+
+- `index.html` is the whole page: no framework, no request to any other place. The list is kept in the browser.
+- `track.mjs` reads the numbers and asks the companies through [universal-parcel-scraper](https://github.com/plhery/universal-parcel-scraper), without a key or an account. `build.mjs` bundles it so that it starts fast.
+- Until 29 December 2026 the page stood at Netlify (`netlify.toml`, `netlify/server/index.mjs`). Nothing is published there any more.
+- `ship24.mjs` asks Ship24's official interface, with a key, for the companies that turn programs away, when nobody else had the parcel.
+- `api/find.mjs` and `api/track.mjs` are the two handlers, `server.mjs` serves them on one's own computer.
+- The company is asked first. When it gives nothing, Ship24, Ordertracker, Track718 and UPU are asked. All of them receive the number, and a postcode if you gave one.
+- "To another device", hidden at `localhost`, which no other device reaches, makes a link that holds the list after its `#`, which browsers do not send to a server. Whoever has the link can read the numbers, names, postcodes and the key in it.
+
+## Signature
+
+"true" in red where a company or shop asks for one, "false" everywhere else. The engine has no field for it, so `signs()` reads the raw answers: a field set for it (FedEx `signatureRequired`, YunExpress `IsSignature`, Swiss Post `mailpieceSignatureRequired`), a service of that kind (Royal Mail Signed For, Special Delivery, Tracked with Signature) or a sentence (DHL eCommerce UK "will require the parcel to be signed for", La Poste "sera livré avec signature"). "Signed for by", said after the delivery, does not count. The same lines stand in `track.mjs` and `shops.user.js`.
+
+## Limits
+
+- Companies change their sites and turn programs away. The line then says so, keeps the last state with its age and links to the company's page.
+- Some companies answer only a browser with a person in front of it: Royal Mail, USPS, SF Express, Mondial Relay, Speedy. Their line opens the company's page with the number. All but Speedy show here too with a free key of [Ship24](https://www.ship24.com/tracking-api) (10 new packages a month): paste the key into the field at the top. It stays in the browser and goes only to this page's server and to Ship24.
+- A package from Amazon itself is shown only in the account; the order's "Share tracking" link works in its place. A number of a package that Amazon carries for another shop works.
+- A press asks, and the day of delivery. On the day that its company set, or that it went out for delivery, a package is refreshed by itself every 60 to 120 minutes, within its hours every 15 to 30, each wait a new random one, until it is delivered: that package and its companies alone, also in a background tab, once for all tabs. The page has to be open; after a sleep of the computer what is due is asked once. An estimate is no such day.
+- For all else only a press asks. "Refresh all": every package that is not delivered, the shops for new orders, the driver of one out for delivery. "Refresh" on a line, a delivered one too: the shop, the companies and the driver of that package, nobody else; only a number of Amazon's own carrier is looked for in the list of Amazon orders. Loading the page, coming back to it, adding a package, and saving a postcode ask nobody; the lines show what was last known, and the time of the last "Refresh all" stands beside the count. A question lost on its way waits for the next press; a script that no longer answers is given up after 100 seconds.
+- Presses of their own kind fetch what they name: a link to a company's page opens it, an opened line with a driver on the road loads its map, "To another device" asks Amazon for the links it hands over. A pasted text goes to this page's server, which reads the numbers in it and asks nobody.
+- An open tab asks this page's own server once a minute for the page's version and takes a newer one by itself, not while somebody is asked or types or a driver is on the map; the text in the field, the opened lines and the place on the page stay. The server's log says which page a tab holds.
+- The tab's name begins with the number of delivered packages on the page, "(2) Packages", until "Remove" in their lines.
+- A state older than 30 days no longer counts as something that needs you.
+
+## Licence
+
+The project's own code is released into the public domain under the [Unlicense](LICENSE). The engine keeps its own licence below.
+
+## Licence of the engine
+
+universal-parcel-scraper is under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0): noncommercial use only.
+
+Required Notice: Copyright (c) 2026 Paul-Louis Hery (https://github.com/plhery/universal-parcel-scraper)
+
+## Orders at Amazon, AliExpress and eBay
+
+Only the signed-in buyer's browser can open these. `shops.user.js`, a user script for Violentmonkey, reads them there and gives the page the state only; order numbers and links go to no server. The lists of orders are read with each "Refresh all", AliExpress's and eBay's once a package of theirs is on the page. `npm test` reads hand-written pages in `test/shops/`; `test/shops-firefox.mjs` installs the script in a real, separate Firefox.
+
+## Companies that answer only on their own page
+
+FedEx, Royal Mail, Parcelforce, YunExpress, Speedy, InPost UK (Yodel's numbers), DHL, and parcelsapp.com for USPS and SF Express: the same script opens the company's page in a background tab, one at a time, reads the answer that page gets, or else the history it shows, and closes the tab. That happens too when a general tracker passed on some of the company's scans: the page has its own words and the day. A page that turns the background tab away is read when it is opened by the line's button. YunExpress names the number that the last company has for the package: that company is asked with it, and what it says stands in the same line. DHL's answer goes on to `api/read.mjs`, without the recipient and the address, where the engine reads it as if it had asked itself. What each gave stands in the server's log, without the number. For an Amazon scan the log also names the clock it was written in: the script takes the first of the page's, the shop's and China's that puts no scan into the future. Mondial Relay answers the script without a tab when the pasted link holds the shop's brand (`codeMarque`). A line for which nobody names a day takes parcelsapp's estimate, once a day. A package is read this way when the server's answer is not enough, once with each "Refresh all". DPD UK answers the script without a tab, too: the day, the depot and the hour stand in its answer only for a browser signed in on DPD's own page, by the postcode or by the link in its email, for a day. `READ=fedex:NUMBER,speedy:NUMBER node test/shops-firefox.mjs …` reads the real pages in a headless Firefox.
+
+## The driver on the day of delivery
+
+While a package is out for delivery, its line shows the stops before the user's, the hours and a map with the driver, as of the last refresh, with its time. `shops.user.js` asks Amazon and DPD UK, once with each refresh, with the browser's own sign-in there; the server (`live.mjs`) asks ArrowXL and bpost. Places stay in the open page: in no store, link or log. The map is up to six tiles of OpenStreetMap, which so learns the area, not the places; without a driver on the road no tile is asked for.

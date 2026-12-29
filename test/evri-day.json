@@ -1,0 +1,175 @@
+[
+ {
+  "parcelIdentifiers": [
+   {
+    "urn": "urn:parcel_id:barcode:date:10000001:H46SVA7985693130:2026-12-16",
+    "redirectUrl": null
+   }
+  ]
+ },
+ {
+  "results": [
+   {
+    "discriminator": "REDACTED",
+    "creationDate": "2026-12-16",
+    "parcelIdentifiers": [
+     {
+      "type": "BARCODE",
+      "value": "H46SVA7985693130"
+     }
+    ],
+    "sender": {
+     "client": {
+      "clientId": 1,
+      "childClientId": 0
+     },
+     "displayName": "Example Shop"
+    },
+    "recipient": {
+     "name": null,
+     "email": null,
+     "maskedEmail": null,
+     "maskedMobileNumber": null,
+     "deliveryAddress": null
+    },
+    "service": {
+     "serviceType": "Next Day Delivery"
+    },
+    "uniqueId": "urn:parcel_id:barcode:date:10000001:H46SVA7985693130:2026-12-16",
+    "trackingEvents": [
+     {
+      "trackingPoint": {
+       "trackingPointCode": "DELIVERY_1400_1600",
+       "description": "Your local courier will deliver your parcel between 14:00 and 16:00 today"
+      },
+      "trackingStage": {
+       "trackingStageCode": "4_COURIER",
+       "description": "Out for delivery"
+      },
+      "location": null,
+      "dateTime": "2026-12-17T10:05:30Z",
+      "image": null,
+      "attemptedDeliveryMapUrl": null,
+      "neighbour": null,
+      "eta": {
+       "start": "2026-12-17T14:00:00Z",
+       "end": "2026-12-17T16:00:00Z"
+      }
+     },
+     {
+      "trackingPoint": {
+       "trackingPointCode": "COURIER_DELIVERY",
+       "description": "Your item is now with your courier and will be out for delivery soon. We'll let you know once it's on the way."
+      },
+      "trackingStage": {
+       "trackingStageCode": "4_COURIER",
+       "description": "Out for delivery"
+      },
+      "location": null,
+      "dateTime": "2026-12-17T09:50:20Z",
+      "image": null,
+      "attemptedDeliveryMapUrl": null,
+      "neighbour": null,
+      "eta": null
+     },
+     {
+      "trackingPoint": {
+       "trackingPointCode": "LOCAL_DEPOT",
+       "description": "Your parcel is at the delivery depot and we'll let you know when it's out for delivery"
+      },
+      "trackingStage": {
+       "trackingStageCode": "3",
+       "description": "In transit"
+      },
+      "location": null,
+      "dateTime": "2026-12-17T05:15:40Z",
+      "image": null,
+      "attemptedDeliveryMapUrl": null,
+      "neighbour": null,
+      "eta": null
+     },
+     {
+      "trackingPoint": {
+       "trackingPointCode": "PROCESSING_HUB",
+       "description": "We're processing your parcel at our hub"
+      },
+      "trackingStage": {
+       "trackingStageCode": "2",
+       "description": "We've got it"
+      },
+      "location": null,
+      "dateTime": "2026-12-16T14:20:30Z",
+      "image": null,
+      "attemptedDeliveryMapUrl": null,
+      "neighbour": null,
+      "eta": null
+     },
+     {
+      "trackingPoint": {
+       "trackingPointCode": "EXPECTED",
+       "description": "We're expecting your parcel to arrive with us soon and we'll update your tracking once we've received it"
+      },
+      "trackingStage": {
+       "trackingStageCode": "1",
+       "description": "We're expecting it"
+      },
+      "location": null,
+      "dateTime": "2026-12-16T01:05:10Z",
+      "image": null,
+      "attemptedDeliveryMapUrl": null,
+      "neighbour": null,
+      "eta": null
+     }
+    ],
+    "trackingListV2": [
+     "1",
+     "2",
+     "3",
+     "4_COURIER",
+     "5_COURIER"
+    ],
+    "diversionsAvailable": true,
+    "parcelCourier": {
+     "courier": {
+      "id": "000000",
+      "forename": null,
+      "surname": null,
+      "displayName": null,
+      "photoUrl": null,
+      "likes": null,
+      "rating": null,
+      "serviceLength": null
+     },
+     "rateableType": "NONE",
+     "parcelEventTime": null,
+     "rateable": false,
+     "ratingAlreadySubmitted": false,
+     "sender": {
+      "client": {
+       "clientId": 1,
+       "childClientId": 0
+      },
+      "displayName": "Example Shop"
+     },
+     "depot": null,
+     "parcelIncident": null,
+     "trackingEvents": null
+    },
+    "collection": {
+     "collectionExpiryDate": null,
+     "requiresCollectionCode": false,
+     "collectionExpired": false
+    },
+    "c2cClient": false,
+    "foodParcel": false,
+    "lightAndLarge": false,
+    "lockerDiversion": false,
+    "parcelShopDelivery": false,
+    "parcelShopDiversion": false,
+    "returnParcel": false,
+    "skeleton": false
+   }
+  ],
+  "failures": []
+ }
+]
