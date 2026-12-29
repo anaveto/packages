@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-sYBAZ+Np6GzBNEpPnwZssGEfKvX4clWRDnUC/Y43HY8='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-FH0tnQvQ8p4cMbtMOoEaTocuFOXKXP4eqBeN35piphU='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="57034e6cbb03">
+<meta name="version" content="023dd7b5790d">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -127,8 +127,9 @@ const finer = ({ a }) => {
   return FINER[among.find(k => FINER[k][1].test(said))]?.[0];
 };
 const BACK = ['Cancelled', 'Returned', 'Returning'];
-/** The scan by which a company says "delivered", unless the same company has written since. */
-const handed = a => a.scans.find(s => s.stage === 'delivered' && !a.scans.some(t => t.by === s.by && t.stage !== 'delivered' && date(t.time) > date(s.time)));
+/** The scan by which a company says "delivered", unless the same company has written since. A scan off a page can have its words alone. */
+const gives = s => s.stage ? s.stage === 'delivered' : /^delivered\b(?! (?:to|by|at|between)\b)/i.test(s.text || '');
+const handed = a => a.scans.find(s => gives(s) && !a.scans.some(t => t.by === s.by && !gives(t) && date(t.time) > date(s.time)));
 /** Delivered by one company stays delivered, whatever another writes later of the way: a shop can tell of "Out for delivery" after it. A return or a failed attempt after it is news. */
 function settle(p) {
   const a = p.a; if (!a || a.stage !== 'delivered' && (a.stage === 'returned' || !handed(a) || a.stage === 'failed_attempt' && a.scans[0] !== handed(a) || BACK.includes(finer(p)))) return;
@@ -939,7 +940,7 @@ function keeps() {
 }
 /** Not while somebody is asked or types, a message with its button stands, or a driver is on the map, whose place is kept nowhere. The same version is tried again after ten minutes at the earliest. */
 async function newer() {
-  if (latest === VERSION) try { const r = await fetch(`version?has=${VERSION}&done=${parseInt(document.title.slice(1)) || 0}`), v = r.ok && /^\w{12}$/.exec(await r.text())?.[0]; if (v) latest = v; } catch {}
+  if (latest === VERSION) try { const r = await fetch(`version?has=${VERSION}&counts=${[parseInt(document.title.slice(1)) || 0, list.filter(p => p.a?.stage === 'out_for_delivery').length, list.length]}`), v = r.ok && /^\w{12}$/.exec(await r.text())?.[0]; if (v) latest = v; } catch {}
   if (latest === VERSION || running || unsaved(document) || $('say').childElementCount || [...live.values()].some(l => l.on) || !document.hidden && /^(?:INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.value) return;
   try { const [v, t] = JSON.parse(sessionStorage.getItem(TOOK)) || []; if (v === latest && t > Date.now() - 10 * MIN) return; sessionStorage.setItem(TOOK, JSON.stringify([latest, Date.now()])); } catch { return; }
   anew();
