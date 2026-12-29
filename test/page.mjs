@@ -42,7 +42,7 @@ async function run(browser, width, count) {
     page = await open();
     await shot(page, '0-empty');
     let stand; const t0 = Date.now(), since = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
-    await paste(page, rows.map(r => r[0]).join('\n')); await page.locator('summary').nth(rows.length > 100 ? 100 : 0).waitFor(); await page.waitForTimeout(300); assert.deepEqual(asked, [], 'nothing is asked before the press'); stand = since(); await page.locator('#all').click();
+    await paste(page, rows.map(r => r[0]).join('\n')); await page.locator('summary').nth(rows.length > 100 ? 100 : 0).waitFor(); await page.waitForFunction(() => running || list.every(p => p.t || p.f)); assert.ok(asked.length > 0, 'new packages are asked at once'); stand = since();
     let seen, first, half, most;
     do {
       seen = await look(page);

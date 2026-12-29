@@ -24,7 +24,7 @@ const steps = {
     await paste('RR689878410SE');
     const line = page.locator('details').first(); await line.getByText('Mistyped?').first().waitFor(); await line.locator('summary .name').click();
     await line.getByLabel('Your name for this package').fill('Lamp'); await line.getByLabel('Your name for this package').press('Tab');
-    await line.locator('.panel form input').first().fill('RR689878411SE'); await line.getByRole('button', { name: 'Correct' }).click(); await page.getByText('Not asked yet').waitFor(); await press(page);
+    await line.locator('.panel form input').first().fill('RR689878411SE'); await line.getByRole('button', { name: 'Correct' }).click();
     const right = page.locator('details', { hasText: 'Lamp' }); await right.getByText('has been delivered').first().waitFor(); assert.equal(await page.locator('details').count(), 1);
     return await right.locator('summary').innerText();
   },
@@ -67,8 +67,8 @@ const steps = {
 await Promise.all(Object.entries(steps).map(async ([name, step], i) => {
   const page = await (await app.newContext({ viewport: { width, height: 844 } })).newPage(), errors = [];
   page.setDefaultTimeout(50_000); page.on('pageerror', e => errors.push(String(e)));
-  // Pasted, then "Refresh all": a key is no package, its step presses itself.
-  const paste = async text => { await page.locator('#field').focus().then(() => page.evaluate(t => { document.activeElement.dispatchEvent(new ClipboardEvent('paste', { bubbles: true })); document.execCommand('insertText', false, t); }, text)); if (/^apik_/.test(text)) return; await page.locator('summary').first().waitFor(); await press(page); };
+  // Pasted: a new package is asked at once; a key is no package, its step presses itself.
+  const paste = async text => { await page.locator('#field').focus().then(() => page.evaluate(t => { document.activeElement.dispatchEvent(new ClipboardEvent('paste', { bubbles: true })); document.execCommand('insertText', false, t); }, text)); if (/^apik_/.test(text)) return; await page.locator('summary').first().waitFor(); };
   try { await page.goto(address); const said = await step(page, paste); assert.deepEqual(errors, []); console.log(`ok   ${name}: ${said.replace(/\s*\n\s*/g, ' | ')}`); }
   catch (error) { process.exitCode = 1; console.log(`FAIL ${name}: ${String(error.message).split('\n')[0]}`); }
   if (opt('shots')) await page.screenshot({ path: `${opt('shots')}/step-${i}.png`, caret: 'initial' });

@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-4WwL3sh2vO9ccK0H3rBgQbmFjtHNKSv/YFQogDmg1Rk='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-hnHnRMiNv1/Kj7Yx177G6H9RSFDMjlzmqcLUaAwZQ1k='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="36e6806937a2">
+<meta name="version" content="781657695a57">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -427,7 +427,7 @@ async function send(parcels, more) {
 function take(p, answer, more) {
   if (!list.includes(p)) return;
   p.busy = false;
-  if (answer.parcels) { const at = list.indexOf(p); list.splice(at, 1); rows.get(p)?.li.remove(); rows.delete(p); add(answer.parcels, p.name, false, true); return; }
+  if (answer.parcels) { const at = list.indexOf(p); list.splice(at, 1); rows.get(p)?.li.remove(); rows.delete(p); add(answer.parcels, p.name, false); return; }
   if (answer.scans) {
     const had = p.a?.v; answer.scans = timed(answer.scans); p.a = answer; p.t = Date.now(); onto(p);
     p.f = p.need = p.bad = null; if (had && had !== answer.v) rejoin(p); // The server drops an answer from before it knew who wrote what, the company's own scans in it, too.
@@ -532,7 +532,7 @@ const ordersRead = (p, error) => { post('api/note', { orders: p.shop, error, pag
 function heard(p, d) {
   const name = SHOPS[p.shop].name;
   if (p.feed && d.parcels) {
-    const items = d.parcels.map(i => ({ ...shopLink(i.url), item: i.item, listed: true })).filter(i => i.link && !removed(i.link)), added = add(items, undefined, true, true), next = d.next && shopLink(d.next)?.link;
+    const items = d.parcels.map(i => ({ ...shopLink(i.url), item: i.item, listed: true })).filter(i => i.link && !removed(i.link)), added = add(items, undefined, true), next = d.next && shopLink(d.next)?.link;
     p.f = null; p.t = Date.now();
     // The whole list once a day; in between only as far as it shows something new.
     if (next && p.page < 10 && (added || !(p.whole > Date.now() - 20 * 60 * MIN))) { p.page++; askShop(p, next); } else { if (!next || p.page >= 10) p.whole = Date.now(); ordersRead(p); }
@@ -542,7 +542,7 @@ function heard(p, d) {
     const items = d.parcels.map(i => ({ ...shopLink(i.url), item: i.item, listed: d.list || p.listed })).filter(i => i.link && !(p.listed && removed(i.link)));
     const next = d.next && (p.pages || 1) < 10 && shopLink(d.next); if (next) items.push({ ...next, pages: (p.pages || 1) + 1 });
     drop(p); save(); arrange();
-    if (items.length) add(items, items.length === 1 && !next ? p.name : undefined, !!p.a, true); else if (!p.pages) say(`No package is on its way in this list of ${name}.`);
+    if (items.length) add(items, items.length === 1 && !next ? p.name : undefined, !!p.a); else if (!p.pages) say(`No package is on its way in this list of ${name}.`);
     return;
   }
   if (p.feed) ordersRead(p, d.error); else note(p.shop, d);
@@ -874,7 +874,7 @@ function rides() { for (const [k, l] of live) if (!list.some(p => key(p) === k))
 document.addEventListener('parcels-live', e => { try { const d = JSON.parse(e.detail); hears.get(d.id)?.(d); hears.delete(d.id); } catch {} });
 document.addEventListener('parcels-shops', rides);
 
-/** "Refresh" on a line asks for that package alone; "Refresh all" for everything under way at once, and the shops for new orders. Nothing on loading, adding or coming back; by the clock only what `daily` finds, and at ten o'clock everything (`morning`). */
+/** "Refresh" on a line asks for that package alone; "Refresh all" for everything under way at once, and the shops for new orders. Nothing on loading or coming back; a newly added package is asked at once; by the clock only what `daily` finds, and at ten o'clock everything (`morning`). */
 const ASKED = 'parcels-asked'; let last; try { last = Number(localStorage.getItem(ASKED)); } catch {} last ||= Math.max(0, ...list.map(p => p.t || 0));
 function refresh(one) {
   if (one && asking(one)) return;
@@ -966,15 +966,20 @@ async function newer() {
 }
 
 // ---- adding, removing, sharing ----
-function add(items, name, silent, ask) {
+function add(items, name, silent) {
   const fresh = [], twice = [];
   for (const i of items) {
     const p = { n: i.number || undefined, link: i.link, c: i.carrier || undefined, ch: i.choices, bad: i.mistyped, name: i.name || name, postcode: i.postcode, added: Date.now(), shop: i.shop, item: i.item, order: i.order, listed: i.listed, pages: i.pages, share: i.share, num: i.num, a: i.a, t: i.t, brand: i.brand };
     const here = list.find(q => key(q) === key(p) || q.alt?.includes(p.link) || p.n && q.num === p.n);
     if (here) { if (p.brand && !here.brand) here.brand = p.brand; twice.push(here); } else { if (p.shop) forget(p, true); list.push(p); fresh.push(p); draw(p); }
   }
-  if (ask) queue(fresh);
   save(); arrange();
+  // A number whose check digit is wrong is left for its "Correct" button, not sent to the companies.
+  const ask = fresh.filter(p => !p.bad);
+  if (ask.length) {
+    if (running) queue(ask);
+    else for (const p of ask) refresh(p);
+  }
   if (twice.length && !silent) {
     say(twice.length === 1 ? `${title(twice[0])} is already in the list.` : `${twice.length} are already in the list.` + (fresh.length ? ` ${fresh.length} added.` : ''));
     const li = rows.get(twice[0])?.li;
