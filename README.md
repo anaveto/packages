@@ -58,9 +58,11 @@ universal-parcel-scraper is under the [PolyForm Noncommercial License 1.0.0](htt
 
 Required Notice: Copyright (c) 2026 Paul-Louis Hery (https://github.com/plhery/universal-parcel-scraper)
 
-## Orders at Amazon, AliExpress and eBay
+## Orders at Amazon, AliExpress, eBay and Brother UK
 
-Only the signed-in buyer's browser can open these. `shops.user.js`, a user script for Violentmonkey, reads them there and gives the page the state only; order numbers and links go to no server. The lists of orders are read with each "Refresh all", AliExpress's and eBay's once a package of theirs is on the page. `npm test` reads hand-written pages in `test/shops/`; `test/shops-firefox.mjs` installs the script in a real, separate Firefox.
+Only the signed-in buyer's browser can open these. `shops.user.js`, a user script for Violentmonkey, reads them there and gives the page the state only; order numbers and links go to no server.
+
+A Brother UK order's link, `https://store.brother.co.uk/account-management/my-order?id=Entity-Order-…`, stands as ordered until its order page shows a tracking link; then its number is followed like any other parcel. The page is read with each "Refresh all", also the one at 10:00. The lists of orders are read with each "Refresh all", AliExpress's and eBay's once a package of theirs is on the page. `npm test` reads hand-written pages in `test/shops/`; `test/shops-firefox.mjs` installs the script in a real, separate Firefox.
 
 ## Companies that answer only on their own page
 

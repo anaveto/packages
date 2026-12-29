@@ -2,7 +2,7 @@
 // @name         Parcels: orders at shops
 // @name:en      Packages: orders at shops
 // @namespace    https://parcels-7q3k.netlify.app/
-// @version      1.9.1
+// @version      1.10.0
 // @description  Lets the packages page read your own orders with this browser's sign-in, and a company's own tracking page in a background tab. Only the package's state leaves this script.
 // @match        http://localhost:8410/*
 // @match        http://127.0.0.1:8410/*
@@ -66,6 +66,7 @@
 // @connect      ebay.ca
 // @connect      ebay.com.au
 // @connect      ebay.be
+// @connect      store.brother.co.uk
 // @connect      www.mondialrelay.fr
 // @connect      apis.track.dpd.co.uk
 // @connect      apis.track.dpdlocal.co.uk
@@ -73,7 +74,7 @@
 // ==/UserScript==
 (() => {
 'use strict';
-const VERSION = '1.9.1', AT_ONCE = 3;
+const VERSION = '1.10.0', AT_ONCE = 3;
 
 // ---- days and times as a shop writes them ----
 const DIGITS = [0x660, 0x6F0, 0x966, 0x9E6, 0xBE6, 0xC66, 0xCE6, 0xD66];
@@ -390,6 +391,74 @@ const ebay = {
   },
 };
 
+// ---- Brother UK: an order's page names its parcel once a tracking label is made ----
+const BROTHER_CARRIERS = [
+  [/(?:^|\.)royalmail\.com$/i, 'Royal Mail'], [/(?:^|\.)parcelforce\.com$/i, 'Parcelforce Worldwide'], [/(?:^|\.)dpd\.co\.uk$/i, 'DPD UK'], [/(?:^|\.)dpdlocal\.co\.uk$/i, 'DPD Local'],
+  [/(?:^|\.)evri\.com$/i, 'Evri'], [/(?:^|\.)myhermes\.co\.uk$/i, 'Evri'], [/(?:^|\.)yodel\.co\.uk$/i, 'Yodel'], [/(?:^|\.)ups\.com$/i, 'UPS'],
+  [/(?:^|\.)fedex\.com$/i, 'FedEx'], [/(?:^|\.)dhl\.(?:com|de|co\.uk)$/i, 'DHL'], [/(?:^|\.)tnt\.com$/i, 'TNT'], [/(?:^|\.)gls-group\.(?:com|eu)$/i, 'GLS'], [/(?:^|\.)inpost\.co\.uk$/i, 'InPost'],
+];
+const BROTHER_TRACK = /(?:^|\.)(?:royalmail\.com|parcelforce\.com|dpd\.co\.uk|dpdlocal\.co\.uk|evri\.com|myhermes\.co\.uk|yodel\.co\.uk|ups\.com|fedex\.com|dhl\.(?:com|de|co\.uk)|tnt\.com|gls-group\.(?:com|eu)|inpost\.co\.uk|aftership\.com)$/i;
+const brother = {
+  host: /^store\.brother\.co\.uk$/,
+  allows: u => brother.host.test(u.hostname) && /^\/account-management\/my-order\/?$/.test(u.pathname),
+  async read(ask) {
+    const r = await request(ask.url), u = new URL(r.url), doc = parse(r.text);
+    if (u.hostname !== 'store.brother.co.uk' && /(?:^|\.)(?:b2clogin\.com|microsoftonline\.com|microsoft\.com)$/i.test(u.hostname)) return { error: 'signin' };
+    if (/^\/(?:user\/)?(?:signin|sign-in|identity(?:\.|$)|externallogin)/i.test(u.pathname) || doc.querySelector('form[name="signIn"], form[action*="/user/signin"], input[name="password"]')) return { error: 'signin' };
+    if ([403, 429, 503].includes(r.status)) return { error: 'robot' };
+    if (r.status === 404) return { error: 'gone' };
+    if (!brother.allows(u)) return { error: 'unread' };
+    const words = text(doc.querySelector('.my-order-page') || doc.body || doc.documentElement);
+    if (/Could not retrieve order details/i.test(words)) return { error: 'gone' };
+    const id = u.searchParams.get('id') || '', orderNo = first(doc, '.order-number .value') || (/Order Number:\s*([A-Za-z0-9-]+)/i.exec(words) || [])[1] || id || undefined;
+    if (!orderNo) return { error: 'unread' };
+    const item = short(first(doc, '.orderlines-info .product-name, .orderline .product-name')) || undefined;
+    // The order's own number on the page or its entity id in the address is no parcel's number.
+    const bareNo = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''), orders = [orderNo, id].filter(Boolean).map(bareNo);
+    const take = s => {
+      const text = String(s ?? '').replace(/%[0-9a-f]{2}/gi, m => { try { return decodeURIComponent(m); } catch { return ' '; } }).toUpperCase(), list = text.match(/[A-Z0-9]{8,40}/g) || [];
+      return list.filter(n => /\d/.test(n) && !orders.some(o => o && (n === o || n.endsWith(o) || o.endsWith(n)))).sort((a, b) => b.length - a.length)[0];
+    };
+    const carrierOf = h => (BROTHER_CARRIERS.find(([re]) => re.test(h)) || [])[1];
+    const fromLink = (href, label) => {
+      let at; try { at = new URL(href, u); } catch { return; }
+      if (!/^https?:$/.test(at.protocol)) return;
+      const entries = [...at.searchParams.entries()], TRACK_KEY = /^(?:tracking(?:_?(?:number|numbers|no|id|code|ref))?|consignment(?:_?(?:number|numbers|no|id|ref))?|parcel(?:_?(?:number|no|id|ref))?|shipment_?tracking_?(?:number|no|id)|waybill(?:_?(?:number|no))?|awb|tracking_?url)$/i;
+      const words = /track|parcel|consignment|shipment|deliver/i.test(label), atCarrier = BROTHER_TRACK.test(at.hostname);
+      let number;
+      for (const [k, v] of entries) if (TRACK_KEY.test(k)) { number = take(v); if (number) break; }
+      if (!number && (atCarrier || words)) for (const [k, v] of entries) if (!/^(?:order|page-name)/i.test(k)) { number = take(v); if (number) break; }
+      if (!number) for (const part of (at.pathname + '/' + at.hash).split(/[\/=?#&]+/)) { number = take(part); if (number) break; }
+      if (!number) number = take(label);
+      if (!number) return;
+      const company = carrierOf(at.hostname);
+      if (!company && !words && !atCarrier) return;
+      return { number, company };
+    };
+    const found = new Map(), add = f => { if (f?.number && !found.has(f.number)) found.set(f.number, f); };
+    for (const a of doc.querySelectorAll('a[href]')) add(fromLink(a.getAttribute('href'), text(a)));
+    // A tracking link's words, or its number in a script, as the page writes them.
+    const copy = doc.body.cloneNode(true); copy.querySelectorAll('script, style, noscript, template').forEach(e => e.remove());
+    const parts = [], walk = doc.createTreeWalker(copy, 4); while (walk.nextNode()) { const s = walk.currentNode.nodeValue.trim(); if (s) parts.push(s); }
+    const shown = parts.join(' ').replace(/\s+/g, ' '), names = [[/royal mail/i, 'Royal Mail'], [/parcelforce/i, 'Parcelforce Worldwide'], [/\bdpd local\b/i, 'DPD Local'], [/\bdpd\b/i, 'DPD UK'], [/\bevri\b|\bhermes\b/i, 'Evri'], [/\byodel\b/i, 'Yodel'], [/\bups\b/i, 'UPS'], [/\bfedex\b/i, 'FedEx'], [/\bdhl\b/i, 'DHL'], [/\btnt\b/i, 'TNT'], [/\bgls\b/i, 'GLS'], [/\binpost\b/i, 'InPost']];
+    for (const m of shown.matchAll(/\b(?:(?:tracking|consignment|waybill|parcel|shipment)(?:\s+(?:number|no\.?|id|code|ref(?:erence)?))?\s*[:#-]\s*|(?:tracking|consignment|waybill|shipment)\s+(?:number|no\.?|id|code|ref(?:erence)?)\s+)([A-Z0-9][A-Z0-9-]{7,40})\b/gi)) {
+      const number = take(m[1]); if (!number) continue;
+      const near = shown.slice(Math.max(0, m.index - 120), m.index + m[0].length + 120), company = (names.find(([re]) => re.test(near)) || [])[1];
+      add({ number, company });
+    }
+    for (const m of r.text.matchAll(/"([^"\\]{2,80})"\s*:\s*\\*"([^"\\]{4,300})\\*"/gi)) {
+      if (!/^(?:tracking|consignment|waybill|shipment|parcel)(?:_?(?:number|no|id|code|url|link))?$|^(?:tracking(?:Number|No|Id|Code|Url|Link)|consignment(?:Number|No|Id)|waybill(?:Number|No)|shipmentTracking(?:Number|No|Id|Url)|parcel(?:Number|No|Id))$/i.test(m[1])) continue;
+      const val = m[2].replace(/\\\//g, '/').replace(/\\"/g, '"');
+      if (/^https?:\/\//i.test(val)) add(fromLink(val, 'tracking')); else { const number = take(val); if (number) add({ number, company: undefined }); }
+    }
+    const list = [...found.values()], want = u.searchParams.get('trackingNumber');
+    if (list.length > 1 && !want) return { parcels: list.map(f => { const at = new URL(u); at.searchParams.set('trackingNumber', f.number); return { url: at.href, item }; }) };
+    const pick = list.find(f => bareNo(f.number) === bareNo(want)) || list[0];
+    if (!pick) return { stage: 'registered', scans: [{ text: 'Order placed' }], order: orderNo, item };
+    return { stage: 'in_transit', scans: [], signature: signs(r.text) || undefined, number: pick.number, company: pick.company, order: orderNo, shipment: pick.number, item };
+  },
+};
+
 // ---- companies that answer only on their own page: opened in a background tab, the answer that page gets is read ----
 /** A company's words without the person or the address in them. */
 const bare = s => String(s ?? '').replace(/^\d{4,6}\s?-\s?(?=\p{L})/u, '').replace(/\*\*/g, '').replace(/\s*\[?\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b\]?/g, '').replace(/\b([A-Z]{2}),? \d{5}(-\d{4})?\b/g, '$1')
@@ -653,7 +722,7 @@ document.addEventListener('parcels-live-ask', e => {
 });
 
 // ---- the page asks, the script answers ----
-const shops = [amazon, aliexpress, ebay], wait = []; let open = 0;
+const shops = [amazon, aliexpress, ebay, brother], wait = []; let open = 0;
 const tell = (name, what) => document.dispatchEvent(new CustomEvent(name, { detail: JSON.stringify(what) }));
 const hello = () => tell('parcels-shops', { version: VERSION, live: true });
 function pump() {

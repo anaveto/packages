@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-/XwHWY0HensSO+X6A0IVoryTVS9OGOkvSb1B0A5butE='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-4WwL3sh2vO9ccK0H3rBgQbmFjtHNKSv/YFQogDmg1Rk='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="bc78111c9bf1">
+<meta name="version" content="36e6806937a2">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -449,8 +449,9 @@ const SHOPS = {
     path: /^\/(progress-tracker\/package(?!\/(share|actions|preship))|gp\/your-account\/(ship-track|order-details|order-history)|gp\/css\/(shiptrack|order-history|order-details)|your-orders\/(orders|order-details|pop)|gp\/[rf]\.html)(\/|$)/ },
   aliexpress: { name: 'AliExpress', host: /^(?:[a-z]{2,3}\.|www\.|m\.|track\.)?aliexpress\.(com|us)$/, path: /^\/(p\/tracking|p\/order|s\/ae-tracking|logisticsdetail\.htm|order_detail\.htm)/ },
   ebay: { name: 'eBay', host: /^(?:www\.|order\.|m\.)?ebay\.(com|co\.uk|de|fr|it|es|at|ch|nl|pl|ie|ca|com\.au|be)$/, path: /^\/(ord\/show|mye\/myebay\/purchase|vod\/FetchOrderDetails|ship\/trk)/ },
+  brother: { name: 'Brother', host: /^store\.brother\.co\.uk$/, path: /^\/account-management\/my-order\/?$/ },
 };
-const KEPT = /^(tradeOrderId|tradeId|mailNo|trackingNumber|transid|itemid|order_?id|itemId|lineItemId|shipmentId|packageIndex|packageId|timeFilter|orderFilter|startIndex)$/i;
+const KEPT = /^(tradeOrderId|tradeId|mailNo|trackingNumber|transid|itemid|order_?id|id|itemId|lineItemId|shipmentId|packageIndex|packageId|timeFilter|orderFilter|startIndex)$/i;
 const SHARED = /^https:\/\/www\.amazon\.[a-z.]+\/progress-tracker\/package\/share\/?\?[\w=&%-]*?shareToken=([\w-]+)/;
 const SHOPWHY = {
   script: who => `${who} shows this only to you, signed in. A small script lets this page read it in this browser`, signin: who => `Signed out at ${who}`,
@@ -463,7 +464,7 @@ let script, reads, hearsSign, sees, upToDate, settled; // upToDate: the script i
 let gone; try { gone = new Set(JSON.parse(localStorage.getItem('parcels-gone')) || []); } catch { gone = new Set(); }
 const marks = p => [p.link, ...(p.alt || []), p.id].filter(Boolean);
 function forget(p, back) { for (const m of marks(p)) back ? gone.delete(m) : gone.add(m); try { localStorage.setItem('parcels-gone', JSON.stringify([...gone].slice(-500))); } catch {} }
-const removed = link => { const q = new URL(link).searchParams, order = q.get('orderId') || q.get('orderID') || q.get('tradeOrderId'); return gone.has(link) || gone.has(`${order}/`) || gone.has(`${order}/${q.get('shipmentId') || q.get('mailNo')}`); };
+const removed = link => { const q = new URL(link).searchParams, order = q.get('orderId') || q.get('orderID') || q.get('tradeOrderId') || q.get('id'); return gone.has(link) || gone.has(`${order}/`) || gone.has(`${order}/${q.get('shipmentId') || q.get('mailNo') || q.get('trackingNumber')}`); };
 /** The list of orders of each Amazon in use, amazon.co.uk always: a line of its own, seen only when it cannot be read. AliExpress's and eBay's once a parcel of theirs is here: never seen. */
 const fromAli = p => p.shop === 'aliexpress' || !p.shop && p.a?.stage !== 'delivered' && !!p.a?.carriers.some(c => c.id === 'aliexpress');
 function feeds() {
@@ -597,7 +598,7 @@ async function follow(p, company) {
 // ---- companies that answer only on their own page: shops.user.js opens it in a background tab ----
 // own: t when last read, id the company, said its answer, why it gave none, sign somebody has to sign, heard read by a script that knows a signature at every company
 const PAGES = { fedex: 'FedEx', 'royal-mail': 'Royal Mail', parcelforce: 'Parcelforce Worldwide', yunexpress: 'YunExpress', speedy: 'Speedy', usps: 'USPS', 'sf-express': 'SF Express', inpost: 'InPost', 'mondial-relay': 'Mondial Relay', 'dpd-uk': 'DPD UK', dhl: 'DHL' };
-const READS = '1.4.0', SEES = '1.6.0', SIGNS = '1.7.0', NEWEST = '1.9.1', YODEL = /^(?:J?JD\d{16}|8YDR\d{9}|\d{2}[A-Z]{3}\d{7}A\d{3})$/;
+const READS = '1.4.0', SEES = '1.6.0', SIGNS = '1.7.0', NEWEST = '1.10.0', YODEL = /^(?:J?JD\d{16}|8YDR\d{9}|\d{2}[A-Z]{3}\d{7}A\d{3})$/;
 /** A page that only a newer script reads, and since which one. */
 const SINCE = { dhl: '1.9.0' }, knows = id => !SINCE[id] || typeof script === 'string' && script.localeCompare(SINCE[id], 'en', { numeric: true }) >= 0;
 const setBy = (a, id) => a.due && a.dueBy === id && !a.dueEst && !a.dueTold;

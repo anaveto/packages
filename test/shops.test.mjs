@@ -364,6 +364,35 @@ test('eBay: an order, one in two parcels, the list, signed out', async () => {
   await w.paste('https://www.ebay.co.uk/mye/myebay/purchase'); await w.quiet(4); await w.paste(EBAY + n(5)); await w.page.getByRole('link', { name: 'Sign in at eBay' }).waitFor();
   assert.ok(!w.sent.some(b => /12-00000/.test(b))); assert.deepEqual(w.errors, []); await w.context.close();
 });
+test('Brother UK: an order link is "Order placed" until the page has a tracking link, then followed as normal; two parcels; signed out', async () => {
+  const ids = [1, 2, 3, 4].map(i => 'Entity-Order-0000000000000000000000000000000' + i), at = i => `https://store.brother.co.uk/account-management/my-order?id=${ids[i - 1]}`;
+  const pagesBy = {}, got = [], asked = []; let out = false;
+  const shop = url => { asked.push(url); if (out) return { url: 'https://brotheratyourside.b2clogin.com/brotheratyourside.onmicrosoft.com/oauth2/v2.0/authorize', text: '<html><form name="signIn"></form></html>' }; return pagesBy[new URL(url).searchParams.get('id')] || pages.brother(); };
+  const w = await open({ shop, track: p => { got.push(p.number); return { stage: 'in_transit', scans: [{ time: '2026-12-29T09:00:00Z', text: 'Parcel collected' }], carriers: [{ name: p.number.startsWith('RR') ? 'Royal Mail' : 'DPD UK' }], again: 30 }; } });
+  pagesBy[ids[0]] = pages.brother({ order: '9000000001' });
+  await w.paste(at(1) + '&utm_source=x#frag'); await w.quiet(1);
+  assert.equal(asked[0], at(1), 'the address keeps its id and drops the rest');
+  let [p] = await w.saved();
+  assert.deepEqual([p.a.stage, p.a.scans[0].text, p.order, p.item, p.num, p.a.carriers[0].name], ['registered', 'Order placed', '9000000001', 'Sample cartridge', undefined, 'Brother']);
+  assert.equal(got.length, 0, 'no company is asked before there is a number');
+  pagesBy[ids[0]] = pages.brother({ order: '9000000001', tracking: '01234567890123', href: 'https://track.dpd.co.uk/tracking?parcel=01234567890123' });
+  await w.press(); await w.page.getByText('Parcel collected').waitFor(); await w.quiet(1);
+  [p] = await w.saved();
+  assert.deepEqual([p.a.stage, p.num, p.a.carriers.map(c => c.name), p.a.scans[0].text], ['in_transit', '01234567890123', ['Brother', 'DPD UK'], 'Parcel collected']);
+  assert.deepEqual(got, ['01234567890123']);
+  // Two tracking links on the page become two lines, each with its own number.
+  pagesBy[ids[0]] = pages.brother({ order: '9000000001', links: [['https://track.dpd.co.uk/tracking?parcel=01234567890123', 'Track parcel 1'], ['https://www.royalmail.com/track-your-item#/tracking-results/RR568826960GB', 'Track parcel 2']] });
+  await w.press(); await w.quiet(2);
+  assert.deepEqual((await w.saved()).map(x => x.num).sort(), ['01234567890123', 'RR568826960GB']);
+  // A number in the page's words, with its company beside it.
+  pagesBy[ids[2]] = pages.brother({ order: '9000000003', extra: '<p class="order-status"><span class="label">Tracking Number:</span><span class="value">RR541098208GB</span> <span>Royal Mail</span></p>' });
+  await w.paste(at(3)); await w.quiet(3);
+  assert.equal((await w.saved()).find(x => x.link === at(3)).num, 'RR541098208GB');
+  assert.equal((await w.saved()).find(x => x.link === at(3)).a.carriers[1].name, 'Royal Mail');
+  out = true; await w.paste(at(2)); await w.page.getByRole('link', { name: 'Sign in at Brother' }).first().waitFor();
+  assert.ok(!w.sent.some(b => /Entity-Order|9000000001/.test(b)), 'no order number or id goes to the server');
+  assert.deepEqual(w.errors, []); await w.context.close();
+});
 // The sample pages of amazon-orders (MIT), read from their own folder: SAMPLES=…/amazon-orders/tests/resources
 test('a signature asked for by a shop stands in its column: "true" in red, "false" as the text; after the delivery, too', async () => {
   const w = await open({ shop: url => {
