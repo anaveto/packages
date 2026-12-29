@@ -44,7 +44,7 @@ On a Mac, `./mac.sh` in place of `npm start` keeps the page there: after each lo
 - For all else only a press asks. "Refresh all": every package that is not delivered, the shops for new orders, the driver of one out for delivery. "Refresh" on a line, a delivered one too: the shop, the companies and the driver of that package, nobody else; only a number of Amazon's own carrier is looked for in the list of Amazon orders. Loading the page, coming back to it, adding a package, and saving a postcode ask nobody; the lines show what was last known, and the time of the last "Refresh all" stands beside the count. A question lost on its way waits for the next press; a script that no longer answers is given up after 100 seconds.
 - Presses of their own kind fetch what they name: a link to a company's page opens it, an opened line with a driver on the road loads its map, "To another device" asks Amazon for the links it hands over. A pasted text goes to this page's server, which reads the numbers in it and asks nobody.
 - An open tab asks this page's own server once a minute for the page's version and takes a newer one by itself, not while somebody is asked or types or a driver is on the map; the text in the field, the opened lines and the place on the page stay. The server's log says which page a tab holds.
-- The tab's name begins with the number of delivered packages on the page, "(2) Packages", until "Remove" in their lines.
+- The tab's name counts the delivered packages on the page, "2 NEW DELIVERIES", until "Remove" in their lines.
 - A state older than 30 days no longer counts as something that needs you.
 
 ## Licence

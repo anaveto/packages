@@ -245,7 +245,7 @@ test('delivered by one company stays delivered, whatever another writes later of
   let days = [['Today', [['11:20 am', 'Out for delivery']]]], says = { stage: 'out_for_delivery', scans: way };
   const w = await open({ shop: () => pages.track({ order: order(1), code: 'OUT_FOR_DELIVERY', promise: 'Arriving today', item: 'Lamp', company: 'VOC', number: EVRI, days }), track: () => says.scans ? { carriers: [firm], also: [], due: '', ...says } : { why: 'refused', carriers: [firm] } });
   const look = async () => { await w.page.waitForFunction(() => !running && !list.some(p => p.busy || p.going)); await w.page.waitForTimeout(200); return [await w.page.title(), ...await w.page.evaluate(() => { const l = document.querySelector('summary'), c = q => l.querySelector(q)?.textContent; return [l.closest('section').querySelector('h2').textContent, c('.due'), c('.news')]; })]; }, again = async () => { await w.page.locator('.again').click(); await w.page.waitForTimeout(100); };
-  const good = ['(1) Packages', 'Delivered', 'today, 18:50', 'Delivered'];
+  const good = ['1 NEW DELIVERY', 'Delivered', 'today, 18:50', 'Delivered'];
   await w.paste(link(1)); assert.deepEqual((await look()).slice(0, 2), ['Packages', 'Out for delivery']);
   says = { stage: 'delivered', scans: there }; await again(); assert.deepEqual(await look(), good, 'the company says so');
   days = [['Today', [['7:20 pm', 'Out for delivery'], ['11:20 am', 'Out for delivery']]]]; await again(); assert.deepEqual(await look(), good, 'the shop writes later'); assert.equal((await w.saved())[0].a.scans.length, 4);
