@@ -4,7 +4,7 @@ One web page on which every package stands with its state, any number at once, w
 
 ![The page with public tracking numbers](docs/page.png)
 
-Press "Refresh all" and the companies are asked, all at once, or "Refresh" on a line for that package alone. By itself the page does the same every day at 10:00, and asks for a package on its day of delivery. Paste one number, a hundred of them, links from companies or shops, Amazon "Share tracking" links or a whole shipping email. Each package gets one line: state, name, companies, day of delivery, whether someone has to sign for it, the last scan. Delivered packages stand first, then what needs you: pick-up, import charges, a missing postcode. A tap on a line opens the history, the company's page and a field for your own name.
+Press "Refresh all" and the companies are asked, all at once, or "Refresh" on a line for that package alone. By itself the page does the same every day at 10:00, and asks for a package on its day of delivery. Paste one number, a hundred of them, links from companies or shops, Amazon "Share tracking" links or a whole shipping email. Each package gets one line: state, name, companies, day of delivery, whether someone has to sign for it, the last scan and when it was last refreshed. Delivered packages stand first, then what needs you: pick-up, import charges, a missing postcode. A tap on a line opens the history, the company's page and a field for your own name.
 
 ## Run it
 

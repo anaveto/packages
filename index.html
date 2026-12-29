@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-sszBwRaXBuF08WJXvaxClc+x6BfZxWccT0GE49k2n60='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-/XwHWY0HensSO+X6A0IVoryTVS9OGOkvSb1B0A5butE='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="c8b7bc89ee70">
+<meta name="version" content="bc78111c9bf1">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -31,7 +31,7 @@ h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflo
 #bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0; }
 #count { margin: 0 .5rem 0 0; }
 /* One set of columns for the whole list, each as wide as its longest text; the news, the longest, come last and take the rest. */
-#lists { display: grid; column-gap: 1.25rem; grid-template-columns: max-content fit-content(22rem) fit-content(22rem) repeat(4, max-content) minmax(0, 1fr); }
+#lists { display: grid; column-gap: 1.25rem; grid-template-columns: max-content fit-content(22rem) fit-content(22rem) repeat(5, max-content) minmax(0, 1fr); }
 #lists > section, section > ul, section > ul > li, section > ul > li > details, #head, summary { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 #lists h2, details::details-content, .ride { grid-column: 1 / -1; width: 0; min-width: 100%; }
 #head { padding: .25rem .75rem 0; color: var(--soft); font-size: .9rem; white-space: nowrap; } #head :last-child { grid-column: span 3; }
@@ -44,7 +44,7 @@ summary { align-items: baseline; padding: .6rem .75rem; min-height: 2.75rem; cur
 summary::-webkit-details-marker { display: none; }
 summary:hover, details[open] > summary { background: var(--card); }
 summary > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.state, .sign.bad { font-weight: 600; } .carrier, .ago { color: var(--soft); }
+.state, .sign.bad { font-weight: 600; } .carrier, .ago, .refreshed { color: var(--soft); }
 .good { color: var(--good); } .fair { color: var(--fair); } .bad { color: var(--bad); } .move { color: var(--move); } .soft { color: var(--soft); }
 .again { min-height: 0; margin-block: -.2rem; padding: .1rem .6rem; border: 1px solid var(--line); background: var(--paper); } .again:hover { background: var(--button); } .again[aria-busy=true] { color: var(--soft); }
 .panel { padding: .5rem .75rem 1rem; background: var(--card); }
@@ -75,15 +75,15 @@ a:not(.out) { color: var(--move); }
 @media (max-width: 88rem) { summary { row-gap: .1rem; } .news { grid-area: 2 / 2 / auto / -1; } .again { justify-self: start; } #head :last-child { grid-column: span 2; } }
 @media (max-width: 60rem) {
   #lists, #lists > section, section > ul, section > ul > li, section > ul > li > details { display: block; } #head { display: none; } #lists h2, details::details-content, .ride { width: auto; }
-  summary { column-gap: 1rem; grid-template: "state name sign ago again" "carrier news due due again" / 8.5rem 1fr auto auto auto; }
-  .state { grid-area: state; } .name { grid-area: name; } .carrier { grid-area: carrier; } .sign { grid-area: sign; } .ago { grid-area: ago; text-align: right; } .due { grid-area: due; text-align: right; } .news { grid-area: news; }
+  summary { column-gap: 1rem; grid-template: "state name sign ago refreshed again" "carrier news news due due again" / 8.5rem 1fr auto auto auto auto; }
+  .state { grid-area: state; } .name { grid-area: name; } .carrier { grid-area: carrier; } .sign { grid-area: sign; } .ago { grid-area: ago; text-align: right; } .refreshed { grid-area: refreshed; text-align: right; } .due { grid-area: due; text-align: right; } .news { grid-area: news; }
   .again { grid-area: again; align-self: center; min-height: 2.75rem; margin: 0; }
   .sign:not(:empty)::before { content: 'Signature '; font-weight: 400; color: var(--soft); }
   summary:not(:has(.due:not(.soft, :empty))) .news { grid-column: news / due; } .due.soft, .due:empty { display: none; }
 }
 @media (max-width: 40rem) {
   body { padding-inline: .5rem; }
-  summary { grid-template: "state sign ago ago" "name carrier carrier again" "news due due again" / 1fr auto auto auto; padding-inline: .5rem; column-gap: .75rem; }
+  summary { grid-template: "state sign ago again" "name carrier refreshed again" "news due due again" / 1fr auto auto auto; padding-inline: .5rem; column-gap: .75rem; }
   .again { width: 2.75rem; padding: 0; font-size: 0; } .again::before { content: '↻'; font-size: 1.25rem; }
   .carrier { text-align: right; justify-self: end; max-width: 45vw; }
   h2, .panel, .ride { padding-inline: .5rem; }
@@ -99,7 +99,7 @@ a:not(.out) { color: var(--move); }
   <button class="main">Add</button>
 </form>
 <div id="bar" hidden><p id="count" role="status"></p><button id="all" type="button">Refresh all</button><button id="share" type="button">To another device</button><a id="newer" class="out main" href="/shops.user.js" hidden>Update the script</a></div>
-<main id="lists"><div id="head" aria-hidden="true" hidden><span>Status</span><span>Package</span><span>Company</span><span>Delivery</span><span>Signature</span><span>Last scan</span></div></main>
+<main id="lists"><div id="head" aria-hidden="true" hidden><span>Status</span><span>Package</span><span>Company</span><span>Delivery</span><span>Signature</span><span>Last scan</span><span>Last refresh</span></div></main>
 <div id="say" role="status"></div>
 <noscript>This page needs JavaScript.</noscript>
 <script>
@@ -276,7 +276,8 @@ function line(p) {
   if (oldScript(p)) cell.prepend(newScript(), ' ');
   if (lock(p) === 'signin') cell.prepend(signIn(p), ' ');
   const sign = text('sign' + (signs(p) ? ' bad' : ''), p.feed ? '' : String(signs(p))); if (!p.feed) sign.title = signs(p) ? 'Someone has to sign for it' : 'No company asks for a signature';
-  return [text('state ' + colour, word), text('name', title(p)), text('carrier', firm(p)), text('due' + (lands(today(p)) ? '' : ' soft'), road ? '' : due(today(p))), sign, text('ago', scan ? since(scan.time) : ''), cell];
+  const refreshed = text('refreshed', p.t ? ago(p.t) : 'never'); refreshed.title = p.t ? `Last refreshed ${full(new Date(p.t).toISOString())}` : 'Not refreshed yet';
+  return [text('state ' + colour, word), text('name', title(p)), text('carrier', firm(p)), text('due' + (lands(today(p)) ? '' : ' soft'), road ? '' : due(today(p))), sign, text('ago', scan ? since(scan.time) : ''), refreshed, cell];
 }
 
 const button = (textContent, onclick, className = '') => el('button', { type: 'button', textContent, onclick, className });

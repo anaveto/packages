@@ -185,10 +185,10 @@ for (const width of [1280, 390]) test(`the orders under way come in with "Refres
 });
 test('the list of orders signed out, with nothing else there; signed in again; a number that no order has', async () => {
   const out = () => ({ url: UK + '/ap/signin', text: pages.signin }), track = () => ({ why: 'link', carriers: [{ id: 'amazon-logistics', name: 'Amazon Logistics' }], again: 30 });
-  const w = await open({ track, feed: out, shop: tracked }); await w.press(); await w.quiet(1); assert.match((await w.lines())[0], /Signed out \| Your orders \| Amazon \| Sign in at Amazon/);
+  const w = await open({ track, feed: out, shop: tracked }); await w.press(); await w.quiet(1); assert.match((await w.lines())[0], /Signed out \| Your orders \| Amazon \| never \| Sign in at Amazon/);
   assert.equal(await w.page.locator('summary a').getAttribute('href'), FEED); await w.paste('UK0000000009'); await w.quiet(2); assert.match((await w.lines()).join('\n'), /Signed out \| UK0000000009/); if (process.env.SHOTS) await w.page.screenshot({ path: `${process.env.SHOTS}/feed-out.png` });
   w.feed(() => pages.orders([[order(1), [['Arriving tomorrow', 'S1', 'Lamp']]]])); await w.load(); await w.page.getByText('Item S1').first().waitFor(); await w.quiet(2);
-  assert.match((await w.lines()).join('\n'), /Not found \| UK0000000009 \| Amazon Logistics \| false \| None of your Amazon orders under way has this number/); assert.deepEqual(w.errors, []); await w.context.close();
+  assert.match((await w.lines()).join('\n'), /Not found \| UK0000000009 \| Amazon Logistics \| false \| never \| None of your Amazon orders under way has this number/); assert.deepEqual(w.errors, []); await w.context.close();
 });
 for (const width of [1280, 390]) test(`one state, one word: Amazon beside other companies in every state, ${width} px`, async () => {
   // word, heading, what Amazon's page says, what other companies say: [stage, newest scan]
