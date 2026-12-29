@@ -260,8 +260,9 @@ test('delivered by one company stays delivered, whatever another writes later of
       end({ a: base('out_for_delivery', s('15:30', 'A', 'out_for_delivery'), s('14:15', 'B', 'delivered')) }), end({ a: base('in_transit', s('15:30', 'B', 'in_transit'), s('14:15', 'A', 'delivered')) }),
       end({ a: base('out_for_delivery', s('15:30', 'A', 'out_for_delivery')), own: { id: 'dhl', t: 1, said: { stage: 'delivered', scans: [{ time: '2026-12-28T14:15:00Z', text: 'Left at the door' }], due: '' } } }), end({ a: base('out_for_delivery', s('14:15', 'A', 'out_for_delivery'), s('14:15', 'A', 'delivered')) }),
       end({ a: base('returned', s('15:30', 'A', 'returned'), s('14:15', 'B', 'delivered')) }), end({ a: { ...base('exception', s('15:30', 'A', undefined), s('14:15', 'B', 'delivered')), told: 'exception', code: 'CANCELLED' } }), end({ a: base('in_transit', s('15:30', 'B', 'in_transit'), s('14:15', 'B', 'delivered')) }),
+      end({ a: base('failed_attempt', s('15:30', 'A', undefined), s('14:15', 'B', 'delivered')) }), end({ a: base('failed_attempt', s('14:15', 'B', 'delivered'), s('09:30', 'A', undefined)) }),
     ];
-  }), ['delivered', 'delivered', 'delivered', 'delivered', 'returned', 'exception', 'in_transit']);
+  }), ['delivered', 'delivered', 'delivered', 'delivered', 'returned', 'exception', 'in_transit', 'failed_attempt', 'delivered']);
   assert.deepEqual(w.errors, []); await w.context.close();
 });
 test('two answers on the day of delivery: hours count before the day alone, the company\'s day before the shop\'s, an estimate only where the shop names none', async () => {

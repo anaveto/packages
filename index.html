@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-DYprCYMN/y4uak+Pdw/JJ/ggFmAgCqFBFZSn4wMPY3c='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-sYBAZ+Np6GzBNEpPnwZssGEfKvX4clWRDnUC/Y43HY8='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="8d1ccfceb813">
+<meta name="version" content="57034e6cbb03">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -129,9 +129,9 @@ const finer = ({ a }) => {
 const BACK = ['Cancelled', 'Returned', 'Returning'];
 /** The scan by which a company says "delivered", unless the same company has written since. */
 const handed = a => a.scans.find(s => s.stage === 'delivered' && !a.scans.some(t => t.by === s.by && t.stage !== 'delivered' && date(t.time) > date(s.time)));
-/** Delivered by one company stays delivered, whatever another writes later of the way: a shop can tell of "Out for delivery" after it. */
+/** Delivered by one company stays delivered, whatever another writes later of the way: a shop can tell of "Out for delivery" after it. A return or a failed attempt after it is news. */
 function settle(p) {
-  const a = p.a; if (!a || a.stage !== 'delivered' && (a.stage === 'returned' || !handed(a) || BACK.includes(finer(p)))) return;
+  const a = p.a; if (!a || a.stage !== 'delivered' && (a.stage === 'returned' || !handed(a) || a.stage === 'failed_attempt' && a.scans[0] !== handed(a) || BACK.includes(finer(p)))) return;
   Object.assign(a, { stage: 'delivered', todo: '', due: '', dueFrom: undefined, dueBy: undefined, dueEst: undefined, dueTold: undefined });
 }
 /** The scan that a line shows: the newest, on a delivered one the delivery. */
