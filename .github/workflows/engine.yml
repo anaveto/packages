@@ -7,7 +7,7 @@ permissions: { contents: write }
 jobs:
   engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,13 +18,21 @@ jobs:
           old=$(node -p "require('./package.json').dependencies['universal-parcel-scraper']")
           npm install --ignore-scripts --save-exact --before="$(date -u -d '7 days ago' +%F)" universal-parcel-scraper@latest
           new=$(node -p "require('./package.json').dependencies['universal-parcel-scraper']")
-          if [ "$(printf '%s\n' "$old" "$new" | sort -V | tail -1)" = "$old" ]; then git checkout package.json package-lock.json && npm ci --ignore-scripts; fi
-      - run: npx playwright-core install --with-deps firefox
-      - run: npm run build && npm test && echo "AFTER=$(node test/alive.mjs)" >> "$GITHUB_ENV"
-      # A version with which clearly fewer companies answer is not taken.
-      - run: echo "$BEFORE companies before, $AFTER after" && test "$AFTER" -gt 0 && test $((AFTER * 10)) -ge $((BEFORE * 8))
-      - run: |
-          git diff --quiet package.json && exit 0
+          if [ "$(printf '%s\n' "$old" "$new" | sort -V | tail -1)" = "$old" ]; then git checkout package.json package-lock.json && npm ci --ignore-scripts; else echo NEW=1 >> "$GITHUB_ENV"; fi
+      # Started by hand it runs the tests in any case.
+      - if: env.NEW || github.event_name == 'workflow_dispatch'
+        run: npx playwright-core install --with-deps firefox && npm run build && npm test
+      # A version with which clearly fewer companies answer is not taken. The same version can give 20 and, five minutes later, 12: three tries.
+      - if: env.NEW
+        run: |
+          for try in 1 2 3; do
+            after=$(node test/alive.mjs); echo "$BEFORE companies before, $after after"
+            if [ "$after" -gt 0 ] && [ $((after * 10)) -ge $((BEFORE * 8)) ]; then exit 0; fi
+            sleep 60
+          done
+          exit 1
+      - if: env.NEW
+        run: |
           git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git commit -m "Engine $(node -p "require('./package.json').dependencies['universal-parcel-scraper']")" package.json package-lock.json index.html
           git push

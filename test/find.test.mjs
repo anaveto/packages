@@ -72,6 +72,14 @@ test('one answer of Ship24 holds two companies\' scans: each stands under the na
     assert.deepEqual(a.carriers.map(c => c.id), ['dhl', 'royal-mail'], 'in the order of the journey'); assert.equal(a.silent, undefined); assert.match(a.url, /dhl/); assert.match(a.url2, /royalmail/);
   } finally { globalThis.fetch = real; }
 });
+test('nobody reached is no "unknown": the network down or silent, for a number of several companies; "not found" by most stays "unknown"', async () => {
+  const real = globalThis.fetch, why = async number => (await ask({ number })).why;
+  try {
+    globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+    for (const number of ['3530005319294', '94369653537849', '7495966509548660074984', '206405543268']) assert.equal(await why(number), 'offline', number);
+    globalThis.fetch = async () => new Response('', { status: 404 }); assert.equal(await why('94369653537849'), 'unknown');
+  } finally { globalThis.fetch = real; }
+});
 test('the log says what a company\'s own page gave, and nothing of the parcel', async () => {
   const { default: note } = await import('../api/note.mjs'), lines = [], real = console.error; console.error = l => lines.push(l.slice(25));
   try { for (const body of [{ company: 'royal-mail', stage: 'out_for_delivery', times: ['2026-12-29T06:41', 'none'], from: '2026-12-29T09:20', to: '2026-12-29T13:20', script: '1.6.1', hand: true }, { company: 'royal-mail', error: 'refused', closed: true, script: '1.5.0' }, { company: 'CC 000 000 005 DE\nx', error: 'To: Example Person', number: 'CC521421841DE' }, { line: ['amazon', 'evri-uk', 'To: Example'], stage: 'out_for_delivery', from: '2026-12-29T14:00', to: '2026-12-29T16:00', scans: 6, script: '1.9.0' }, { line: ['fedex'], stage: 'in_transit', to: '2026-12-30', scans: 5, script: '1.9.1', turn: true }]) await note({ method: 'POST', headers: { 'content-type': 'application/json' }, body }, { setHeader() {}, end() {} }); } finally { console.error = real; }

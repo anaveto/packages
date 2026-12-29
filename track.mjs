@@ -348,7 +348,7 @@ function without(number, carrier, error, link) {
   if (at && CARRIER_CATALOG[at].tracking.mode === 'link-only') return { ...answer, why: 'link', again: 60 };
   const kind = error.hint?.kind ?? failureKind(error);
   const pause = CARRIER_CATALOG[at]?.tracking.refresh?.afterFailureMinutes ?? 0;
-  return { ...answer, why: error.name === 'TimeoutError' ? 'slow' : !at && ['transport', 'indeterminate'].includes(kind) ? 'unknown' : WHY[kind] ?? 'offline', again: Math.max(FRESH_MINUTES, pause, (error.hint?.retryAfterMs ?? 0) / 60_000) };
+  return { ...answer, why: error.why ?? (error.name === 'TimeoutError' ? 'slow' : !at && ['transport', 'indeterminate'].includes(kind) ? 'unknown' : WHY[kind] ?? 'offline'), again: Math.max(FRESH_MINUTES, pause, (error.hint?.retryAfterMs ?? 0) / 60_000) };
 }
 
 /** What only the user's own browser got, by the address the engine would have asked: DHL's page starts with its settings, then searches. */
@@ -500,19 +500,22 @@ async function whoever(input, candidates, signal) {
   // The engine leaves out a parcel finished long ago, so the history itself is asked for before "unknown" is said.
   const histories = [], asking = [], ended = new AbortController(), either = AbortSignal.any([signal, ended.signal]);
   const possible = candidates.filter(id => CARRIER_CATALOG[id].tracking.mode === 'automatic').slice(0, 12);
-  let reason;
+  const failed = [];
   await Promise.race([
     // One that hangs is not waited for: 15 s at most, and 2 s more once one of them has the parcel.
     new Promise(go => either.addEventListener('abort', go, { once: true })),
     Promise.all(possible.map(id => direct.track({ ...input, carrier: id }, { signal: either, budgetMs: 15_000 })
-      .then(h => { histories.push(h); setTimeout(() => ended.abort(), 2_000).unref(); }, e => { reason = e; if (e.field) asking.push([id, e]); }))),
+      .then(h => { histories.push(h); setTimeout(() => ended.abort(), 2_000).unref(); }, e => { failed.push(e); if (e.field) asking.push([id, e]); }))),
   ]);
   ended.abort();
   if (histories.length > 1) return { choices: histories.map(h => h.carrier) };
   if (histories.length) return histories[0];
   // Of two or three possible companies, one that shows nothing without a postcode may be the one.
   if (asking.length === 1 && possible.length <= 3) throw Object.assign(new Error('input'), { field: asking[0][1].field, carrier: asking[0][0] });
-  throw (possible.length === 1 && reason) || new UnknownNumber();
+  // "Unknown" takes most of them: with no network, or a slow one, nobody has said it.
+  const far = failed.filter(e => ['transport', 'budget', 'maintenance'].includes(e.hint?.kind ?? failureKind(e))), away = possible.length - failed.length + far.length;
+  if (away * 2 > possible.length) throw Object.assign(new Error('not reached'), { why: away > far.length || far.some(e => failureKind(e) === 'budget') ? 'slow' : 'offline', carrier: possible.length === 1 ? possible[0] : undefined });
+  throw (possible.length === 1 && failed[0]) || new UnknownNumber();
 }
 class UnknownNumber extends Error { hint = { kind: 'not_found' }; }
 

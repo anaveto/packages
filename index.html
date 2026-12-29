@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-ZyQP/VwyVn5r8hZBXNrFMmAud6DgR0QpA52pe+a+UYs='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-deVZQ6DccaP9qdmbNcdway70sxeudvzMN59H7RLcXY8='; style-src 'sha256-7QYDwY3K+OwXtONV4wC42vvGPbfDILPmAWwsVIEqy0E='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="d38b8d10f7f4">
+<meta name="version" content="ca68998d27d9">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -432,7 +432,7 @@ function take(p, answer, more) {
     p.f = p.need = p.bad = null; if (had && had !== answer.v) rejoin(p); // The server drops an answer from before it knew who wrote what, the company's own scans in it, too.
   } else if (answer.need && !(more && p.a)) { p.need = answer.need; p.label = answer.label; p.help = answer.help; if (answer.choices) p.ch = answer.choices; p.by = answer.carriers?.[0]?.name; }
   // What the company itself said stands; the second round adds only that nobody else knew more.
-  else if (more && (p.a || p.need || ['refused', 'link', 'new', 'key', 'plan', 'quota'].includes(p.f?.why) && !(secret && ['new', 'key', 'plan', 'quota'].includes(answer.why)))) { if (p.f && answer.key) p.f.key = true; }
+  else if (more && (p.a || p.need || ['refused', 'offline', 'slow', 'link', 'new', 'key', 'plan', 'quota'].includes(p.f?.why) && !(secret && ['new', 'key', 'plan', 'quota'].includes(answer.why)))) { if (p.f && answer.key) p.f.key = true; }
   else p.f = answer;
   if (p.a && p.f?.why === 'refused' && p.own?.said) p.f = null;
   if (answer.more && !more) queue([p], 1);

@@ -240,6 +240,12 @@ test('a shop names whom it gave the parcel to: the head and a button name who br
   ]);
   assert.ok((await w.page.locator('.panel a.out').evaluateAll(all => all.map(a => a.href))).filter(h => /evri/.test(h)).every(h => h.includes(EVRI))); assert.deepEqual(w.errors, []); await w.context.close();
 });
+test('a company not reached stays "not reached" when nobody else knows the number; "unknown" is said only where it was asked', async () => {
+  for (const [first, last, says] of [['offline', 'unknown', 'could not be reached'], ['slow', 'unknown', 'took too long to answer'], ['unknown', 'offline', 'could not be reached'], ['unknown', 'unknown', 'No company knows this number: too new, too old or mistyped']]) {
+    const w = await open({ track: p => ({ why: p.more ? last : first, carriers: [{ id: 'royal-mail', name: 'Royal Mail' }], more: !p.more }) });
+    await w.paste('CC521421841DE'); await w.page.waitForFunction(() => !running && !list.some(p => p.busy)); await w.page.waitForTimeout(200); assert.match(await w.page.locator('summary').innerText(), new RegExp(says), first + ', ' + last); assert.equal(w.sent.filter(b => /"parcels"/.test(b)).length, 2); await w.context.close();
+  }
+});
 test('delivered by one company stays delivered, whatever another writes later of the way; the tab counts it; its own later word counts', async () => {
   const scan = (time, text, stage, by = 'Evri UK') => ({ time: `2026-12-28T${time}:00Z`, text, stage, by }), firm = { id: 'evri-uk', name: 'Evri UK' }, way = [scan('12:00', 'With your courier', 'out_for_delivery')], there = [scan('18:50', 'Delivered', 'delivered'), ...way];
   let days = [['Today', [['11:20 am', 'Out for delivery']]]], says = { stage: 'out_for_delivery', scans: way };
