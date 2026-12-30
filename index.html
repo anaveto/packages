@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-hnHnRMiNv1/Kj7Yx177G6H9RSFDMjlzmqcLUaAwZQ1k='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-m0z3ESoCp1sOiYBb/mAXHz/2aj8fQ+JvLsp6M38CkGQ='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="781657695a57">
+<meta name="version" content="0845e9259c20">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -451,7 +451,7 @@ const SHOPS = {
   ebay: { name: 'eBay', host: /^(?:www\.|order\.|m\.)?ebay\.(com|co\.uk|de|fr|it|es|at|ch|nl|pl|ie|ca|com\.au|be)$/, path: /^\/(ord\/show|mye\/myebay\/purchase|vod\/FetchOrderDetails|ship\/trk)/ },
   brother: { name: 'Brother', host: /^store\.brother\.co\.uk$/, path: /^\/account-management\/my-order\/?$/ },
 };
-const KEPT = /^(tradeOrderId|tradeId|mailNo|trackingNumber|transid|itemid|order_?id|id|itemId|lineItemId|shipmentId|packageIndex|packageId|timeFilter|orderFilter|startIndex)$/i;
+const KEPT = /^(tradeOrderId|tradeId|mailNo|trackingNumber|transid|itemid|order_?id|id|itemId|lineItemId|shipmentId|packageIndex|packageId|timeFilter|orderFilter|startIndex|page)$/i;
 const SHARED = /^https:\/\/www\.amazon\.[a-z.]+\/progress-tracker\/package\/share\/?\?[\w=&%-]*?shareToken=([\w-]+)/;
 const SHOPWHY = {
   script: who => `${who} shows this only to you, signed in. A small script lets this page read it in this browser`, signin: who => `Signed out at ${who}`,
@@ -534,8 +534,8 @@ function heard(p, d) {
   if (p.feed && d.parcels) {
     const items = d.parcels.map(i => ({ ...shopLink(i.url), item: i.item, listed: true })).filter(i => i.link && !removed(i.link)), added = add(items, undefined, true), next = d.next && shopLink(d.next)?.link;
     p.f = null; p.t = Date.now();
-    // The whole list once a day; in between only as far as it shows something new.
-    if (next && p.page < 10 && (added || !(p.whole > Date.now() - 20 * 60 * MIN))) { p.page++; askShop(p, next); } else { if (!next || p.page >= 10) p.whole = Date.now(); ordersRead(p); }
+    // The whole list once a day; in between only as far as it shows something new. The first page is never its own next one ("again" in the log): the count of pages would begin anew, without end.
+    if (next && next !== p.link && p.page < 10 && (added || !(p.whole > Date.now() - 20 * 60 * MIN))) { p.page++; askShop(p, next); } else { if (!next || p.page >= 10) p.whole = Date.now(); ordersRead(p, next === p.link ? 'again' : undefined); }
     save(); return draw(p);
   }
   if (d.parcels) {

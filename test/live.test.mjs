@@ -28,7 +28,7 @@ async function open(world, { width = 1280, scheme = 'light', script = SCRIPT, tu
   await page.route('**/api/track', route => { const { parcels } = route.request().postDataJSON(); route.fulfill({ body: parcels.map((p, i) => JSON.stringify({ i, again: 30, ...world.track(p) })).join('\n') + '\n' }); });
   await page.route('**/api/live', route => route.fulfill({ json: world.live(route.request().postDataJSON()) }));
   await page.exposeFunction('companyAnswers', async (url, request) => {
-    if (/your-orders\/orders/.test(url)) { w.fed.push(url); return { status: 200, url, text: await (world.feed?.() ?? pages.orders([])) }; }
+    if (/your-orders\/orders/.test(url)) { w.fed.push(url); return { status: 200, url, text: await (world.feed?.(url) ?? pages.orders([])) }; }
     w.asked.push(url.replace(/^https:\/\/[^/]+/, '') + (request.data ? ' ' + request.data : '')); await sleep(5);
     const a = await (url.startsWith(UK) ? world.amazon(url, request) : world.dpd(url)); return typeof a === 'string' ? { status: 200, url, text: a } : { status: 200, url, text: '', ...a };
   });
@@ -210,6 +210,32 @@ test('every day at 10:00 an open page does what "Refresh all" does, once: one pa
   await at(w, '2026-11-22T09:59:20Z'); held = []; await w.page.evaluate(() => { refresh(list[0]); }); await sleep(100); await minute(w, 1); assert.equal(await w.page.evaluate(() => list.filter(p => p.busy).length), under.length); free(); await minute(w, 1); await idle(w.page); assert.deepEqual(w.took.splice(0).sort(), under, 'one line at ten'); await w.end();
   // Another device has its own list and its own ten o'clock.
   const [a, b] = await Promise.all([start('2026-11-10T09:58:30Z', 1), start('2026-11-10T09:58:30Z', 2)]); await Promise.all([a.all([n(0)]), b.all([n(0), n(1)])]); await a.end(); await b.end();
+});
+test('ten o\'clock and a press come to their end whatever a shop answers: a list of three pages, a sign-in, a refusal, a company that never answers; a turn of the day of delivery falls into it', async () => {
+  const next = n => `/your-orders/orders?timeFilter=months-3&amp;page=${n}&amp;ref_=ppx_yo2ov_dt_b_pagination_${n}_${n + 1}`, id = n => `203-0000000-${String(n).padStart(7, '0')}`, at = url => +(new URL(url).searchParams.get('page') || 0), DHL = 'JJD000000000000000001';
+  const list3 = url => pages.orders([[id(10 + at(url)), [['Arriving Friday', 'S' + at(url), 'Cup']]]], at(url) < 2 ? next(at(url) + 1) : '');
+  const world = { feed: list3, live: nobody, track: () => ({ stage: 'in_transit', scans: [{ time: '2026-12-28T08:00:00Z', text: 'On the way' }], carriers: [{ name: 'DHL' }], also: [], due: '' }),
+    amazon: url => { const o = new URL(url).searchParams.get('orderId'); return pages.track({ order: o, code: 'SHIPPED', promise: o === id(1) ? 'Arriving today' : 'Arriving Friday', company: 'Amazon', number: 'UK' + o.slice(-10).replace(/\D/g, '0') }); },
+    dpd: url => /brother/.test(url) ? { url: 'https://example.b2clogin.com/authorize', text: 'x' } : /ebay/.test(url) ? { status: 403, text: 'x' } : new Promise(() => {}) };
+  const w = await open(world), notes = []; w.page.on('request', r => { if (/api\/note$/.test(r.url())) notes.push(r.postDataJSON()); });
+  const minutes = async n => { for (let i = 0; i < n * 6; i++) { await w.page.clock.runFor(10000); await sleep(40); } }, running = () => w.page.evaluate(() => running), today = () => w.asked.filter(a => a.includes(id(1))).length;
+  const others = ['https://store.brother.co.uk/account-management/my-order?id=1', 'https://order.ebay.co.uk/ord/show?orderId=1', 'https://www.aliexpress.com/p/tracking/index.html?tradeOrderId=1'];
+  await w.page.clock.setSystemTime(new Date('2026-12-29T07:00:00Z')); await w.page.evaluate(([links, n]) => localStorage.setItem('parcels', JSON.stringify([...links.map(l => ({ ...shopLink(l), added: Date.now() })), { n, added: Date.now() }])), [[LINK, ...others], DHL]);
+  await w.page.clock.setSystemTime(new Date('2026-12-29T09:57:40Z')); await w.page.reload(); await minutes(1); assert.deepEqual([w.fed.length, w.asked.length], [0, 0], 'before ten');
+  await w.page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true, configurable: true }));
+  const ended = async (turn, why) => {
+    assert.equal(await running(), false, why); const orders = notes.filter(x => x.orders === 'amazon'), lines = notes.filter(x => x.line); assert.deepEqual(orders.map(x => [x.error, x.pages]), [[undefined, 3]], why); assert.deepEqual(w.fed.map(at), [0, 1, 2], why);
+    assert.deepEqual([lines.length, lines.filter(x => x.turn).length], [5, turn ? 2 : 0], why); const text = (await w.lines()).join('\n'); assert.match(text, /Signed out[^\n]*Sign in at Brother/, why); for (const n of [0, 1, 2]) assert.ok((await w.page.evaluate(() => list.map(p => p.order))).includes(id(10 + n)), `${why}, page ${n}`); assert.match(await w.page.locator('#count').innerText(), / · as of \d\d:\d\d · refreshes itself daily at 10:00$/);
+  };
+  // At ten, unseen. AliExpress is silent for 100 seconds; the package of the day has its turn meanwhile, and its next one after it.
+  for (let i = 0; i < 20 && !await running(); i++) await minutes(1 / 6); assert.equal(await running(), true); await sleep(300); assert.equal(today(), 1);
+  await w.page.evaluate(() => { const k = Object.keys(JSON.parse(localStorage.getItem('parcels-next')))[0]; localStorage.setItem('parcels-next', JSON.stringify({ [k]: Date.now() + 1000 })); }); await minutes(1); assert.equal(await running(), true, 'the silent one'); assert.equal(today(), 2, 'its turn'); await minutes(3); await ended(true, 'ten');
+  const wait = await w.page.evaluate(() => (Object.values(JSON.parse(localStorage.getItem('parcels-next')))[0] - Date.now()) / 60000); assert.ok(wait > 50 && wait <= 120, wait); await minutes(5); assert.equal(w.fed.length, 3, 'once');
+  // By the button, a day later: the whole list again. Loaded anew before each press: the browser ends a silent question after 30 seconds, this test's stand-in for it never. Then turned away by Amazon, signed out there, and a list whose next page is the first one again.
+  const press = async () => { w.fed.length = notes.length = 0; await w.load(); await minutes(4); assert.equal(await running(), false); return [w.fed.length, ...notes.filter(x => x.orders === 'amazon').map(x => x.error)]; };
+  await w.page.clock.setSystemTime(new Date('2026-12-30T08:00:00Z')); await press(); await ended(false, 'press');
+  await w.page.clock.setSystemTime(new Date('2026-12-31T08:00:00Z')); world.feed = () => pages.robot; assert.deepEqual(await press(), [1, 'robot']); world.feed = () => pages.signin; assert.deepEqual(await press(), [1, 'signin']);
+  world.feed = () => pages.orders([], '/your-orders/orders?timeFilter=months-3&amp;other=1'); assert.deepEqual(await press(), [1, 'again']); await w.end();
 });
 test('"your orders being read" stands only while "Refresh all" runs; a list that never answers ends after 100 seconds', async () => {
   let go; const w = await open({ feed: () => new Promise(done => { go = done; }), amazon: nobody, dpd: nobody, track: nobody }), text = () => w.page.locator('#count').innerText(), tick = s => w.page.clock.runFor(s * 1000).then(() => sleep(100));
