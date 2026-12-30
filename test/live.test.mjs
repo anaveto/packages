@@ -216,7 +216,7 @@ test('ten o\'clock and a press come to their end whatever a shop answers: a list
   const list3 = url => pages.orders([[id(10 + at(url)), [['Arriving Friday', 'S' + at(url), 'Cup']]]], at(url) < 2 ? next(at(url) + 1) : '');
   const world = { feed: list3, live: nobody, track: () => ({ stage: 'in_transit', scans: [{ time: '2026-12-28T08:00:00Z', text: 'On the way' }], carriers: [{ name: 'DHL' }], also: [], due: '' }),
     amazon: url => { const o = new URL(url).searchParams.get('orderId'); return pages.track({ order: o, code: 'SHIPPED', promise: o === id(1) ? 'Arriving today' : 'Arriving Friday', company: 'Amazon', number: 'UK' + o.slice(-10).replace(/\D/g, '0') }); },
-    dpd: url => /brother/.test(url) ? { url: 'https://example.b2clogin.com/authorize', text: 'x' } : /ebay/.test(url) ? { status: 403, text: 'x' } : new Promise(() => {}) };
+    dpd: url => /brother|b2clogin/.test(url) ? { url: 'https://example.b2clogin.com/authorize', text: 'x' } : /ebay/.test(url) ? { status: 403, text: 'x' } : new Promise(() => {}) };
   const w = await open(world), notes = []; w.page.on('request', r => { if (/api\/note$/.test(r.url())) notes.push(r.postDataJSON()); });
   const minutes = async n => { for (let i = 0; i < n * 6; i++) { await w.page.clock.runFor(10000); await sleep(40); } }, running = () => w.page.evaluate(() => running), today = () => w.asked.filter(a => a.includes(id(1))).length;
   const others = ['https://store.brother.co.uk/account-management/my-order?id=1', 'https://order.ebay.co.uk/ord/show?orderId=1', 'https://www.aliexpress.com/p/tracking/index.html?tradeOrderId=1'];
@@ -229,7 +229,7 @@ test('ten o\'clock and a press come to their end whatever a shop answers: a list
   };
   // At ten, unseen. AliExpress is silent for 100 seconds; the package of the day has its turn meanwhile, and its next one after it.
   for (let i = 0; i < 20 && !await running(); i++) await minutes(1 / 6); assert.equal(await running(), true); await sleep(300); assert.equal(today(), 1);
-  await w.page.evaluate(() => { const k = Object.keys(JSON.parse(localStorage.getItem('parcels-next')))[0]; localStorage.setItem('parcels-next', JSON.stringify({ [k]: Date.now() + 1000 })); }); await minutes(1); assert.equal(await running(), true, 'the silent one'); assert.equal(today(), 2, 'its turn'); await minutes(3); await ended(true, 'ten');
+  await w.page.evaluate(() => { const k = Object.keys(JSON.parse(localStorage.getItem('parcels-next')))[0]; localStorage.setItem('parcels-next', JSON.stringify({ [k]: Date.now() + 1000 })); }); await minutes(4 / 3); assert.equal(await running(), true, 'the silent one'); assert.equal(today(), 2, 'its turn'); await minutes(3); await ended(true, 'ten');
   const wait = await w.page.evaluate(() => (Object.values(JSON.parse(localStorage.getItem('parcels-next')))[0] - Date.now()) / 60000); assert.ok(wait > 50 && wait <= 120, wait); await minutes(5); assert.equal(w.fed.length, 3, 'once');
   // By the button, a day later: the whole list again. Loaded anew before each press: the browser ends a silent question after 30 seconds, this test's stand-in for it never. Then turned away by Amazon, signed out there, and a list whose next page is the first one again.
   const press = async () => { w.fed.length = notes.length = 0; await w.load(); await minutes(4); assert.equal(await running(), false); return [w.fed.length, ...notes.filter(x => x.orders === 'amazon').map(x => x.error)]; };
