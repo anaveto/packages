@@ -2,7 +2,7 @@
 // @name         Parcels: orders at shops
 // @name:en      Packages: orders at shops
 // @namespace    https://parcels-7q3k.netlify.app/
-// @version      1.11.0
+// @version      1.11.1
 // @description  Lets the packages page read your own orders with this browser's sign-in, and a company's own tracking page in a background tab. Only the package's state leaves this script.
 // @match        http://localhost:8410/*
 // @match        http://127.0.0.1:8410/*
@@ -67,6 +67,7 @@
 // @connect      ebay.com.au
 // @connect      ebay.be
 // @connect      store.brother.co.uk
+// @connect      brotheratyourside.b2clogin.com
 // @connect      www.mondialrelay.fr
 // @connect      apis.track.dpd.co.uk
 // @connect      apis.track.dpdlocal.co.uk
@@ -74,7 +75,7 @@
 // ==/UserScript==
 (() => {
 'use strict';
-const VERSION = '1.11.0', AT_ONCE = 3;
+const VERSION = '1.11.1', AT_ONCE = 3;
 
 // ---- days and times as a shop writes them ----
 const DIGITS = [0x660, 0x6F0, 0x966, 0x9E6, 0xBE6, 0xC66, 0xCE6, 0xD66];
@@ -404,7 +405,9 @@ const brother = {
   async read(ask) {
     let r = await request(ask.url), u = new URL(r.url), doc = parse(r.text);
     // The shop's own sign-in lasts hours, the one of its sign-in service days: still signed in there, the answer is a form for the shop, which a browser sends off by itself.
-    const form = /\.b2clogin\.com$/i.test(u.hostname) && [...doc.querySelectorAll('form')].find(f => f.querySelector('[name="id_token"], [name="code"]')), to = form && new URL(form.getAttribute('action') || '', u);
+    // Violentmonkey sends the shop's cookies along a redirect: the service knows the browser only when it is asked by its own address.
+    const service = /\.b2clogin\.com$/i.test(u.hostname); if (service) { r = await request(u.href); doc = parse(r.text); }
+    const form = service && [...doc.querySelectorAll('form')].find(f => f.querySelector('[name="id_token"], [name="code"]')), to = form && new URL(form.getAttribute('action') || '', u);
     if (to?.protocol === 'https:' && !to.port && brother.host.test(to.hostname)) {
       r = await request(to.href, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: String(new URLSearchParams([...form.querySelectorAll('input[name]')].map(i => [i.getAttribute('name'), i.getAttribute('value') || '']))) });
       if (!brother.allows(new URL(r.url))) r = await request(ask.url);
@@ -430,7 +433,9 @@ const brother = {
     const fromLink = (href, label) => {
       let at; try { at = new URL(href, u); } catch { return; }
       if (!/^https?:$/.test(at.protocol)) return;
-      const entries = [...at.searchParams.entries()], TRACK_KEY = /^(?:tracking(?:_?(?:number|numbers|no|id|code|ref))?|consignment(?:_?(?:number|numbers|no|id|ref))?|parcel(?:_?(?:number|no|id|ref))?|shipment_?tracking_?(?:number|no|id)|waybill(?:_?(?:number|no))?|awb|tracking_?url)$/i;
+      // Firefox 162 gives a script no entries() to walk through.
+      const entries = []; at.searchParams.forEach((v, k) => entries.push([k, v]));
+      const TRACK_KEY = /^(?:tracking(?:_?(?:number|numbers|no|id|code|ref))?|consignment(?:_?(?:number|numbers|no|id|ref))?|parcel(?:_?(?:number|no|id|ref))?|shipment_?tracking_?(?:number|no|id)|waybill(?:_?(?:number|no))?|awb|tracking_?url)$/i;
       const words = /track|parcel|consignment|shipment|deliver/i.test(label), atCarrier = BROTHER_TRACK.test(at.hostname);
       let number;
       for (const [k, v] of entries) if (TRACK_KEY.test(k)) { number = take(v); if (number) break; }
