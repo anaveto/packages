@@ -185,6 +185,13 @@ for (const width of [1280, 390]) test(`the orders under way come in with "Refres
   assert.deepEqual((await a.saved()).map(p => p.id).sort(), [`${order(1)}/S1`, `${order(3)}/S4`, `${order(4)}/S5`, `${order(5)}/S6`]);
   assert.ok(await a.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); for (const b of [...w.sent, ...a.sent]) assert.ok(!/203-0000000|S\d"/.test(b), 'an order number went out: ' + b); assert.deepEqual([...w.errors, ...a.errors], []); await w.context.close();
 });
+test('Amazon\'s list without its link to the next page is not taken for the whole one: the next press reads on, then only as far as something is new; what an older page noted does not count', async () => {
+  let linked = false; const at = url => +(new URL(url).searchParams.get('page') || 0), feed = url => pages.orders([[order(1 + at(url)), [['Arriving tomorrow', 'S' + at(url), 'Cup']]]], linked && at(url) < 2 ? `/your-orders/orders?timeFilter=months-3&amp;page=${at(url) + 1}&amp;ref_=x` : '');
+  const w = await open({ feed, shop: tracked }), press = async n => { w.fed.length = 0; await w.press(); await w.quiet(n); return w.fed.map(f => at(f[0])); };
+  assert.deepEqual(await press(1), [0]); linked = true; assert.deepEqual(await press(3), [0, 1, 2]); assert.deepEqual(await press(3), [0]);
+  await w.page.evaluate(() => { const l = JSON.parse(localStorage.getItem('parcels')); for (const p of l) if (p.feed) { delete p.through; p.whole = Date.now(); } localStorage.setItem('parcels', JSON.stringify(l)); }); await w.page.reload(); await w.page.waitForFunction(() => settled);
+  assert.deepEqual(await press(3), [0, 1, 2]); assert.deepEqual(w.errors, []); await w.context.close();
+});
 test('the list of orders signed out, with nothing else there; signed in again; a number that no order has', async () => {
   const out = () => ({ url: UK + '/ap/signin', text: pages.signin }), track = () => ({ why: 'link', carriers: [{ id: 'amazon-logistics', name: 'Amazon Logistics' }], again: 30 });
   const w = await open({ track, feed: out, shop: tracked }); await w.press(); await w.quiet(1); assert.match((await w.lines())[0], /Signed out \| Your orders \| Amazon \| never \| Sign in at Amazon/);

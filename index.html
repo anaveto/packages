@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-qqz650wjhY8hTYrthd/i29VxZ9tB6rDlPb/E/5KBBhU='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-yN/TA3xVn9m621mfKxEjMihvxIpwHl41EFwyfuV6JOY='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="b0dee0273360">
+<meta name="version" content="5e268332715d">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -534,8 +534,8 @@ function heard(p, d) {
   if (p.feed && d.parcels) {
     const items = d.parcels.map(i => ({ ...shopLink(i.url), item: i.item, listed: true })).filter(i => i.link && !removed(i.link)), added = add(items, undefined, true), next = d.next && shopLink(d.next)?.link;
     p.f = null; p.t = Date.now();
-    // The whole list once a day; in between only as far as it shows something new. The first page is never its own next one ("again" in the log): the count of pages would begin anew, without end.
-    if (next && next !== p.link && p.page < 10 && (added || !(p.whole > Date.now() - 20 * 60 * MIN))) { p.page++; askShop(p, next); } else { if (!next || p.page >= 10) p.whole = Date.now(); ordersRead(p, next === p.link ? 'again' : undefined); }
+    // The whole list once a day; in between only as far as it shows something new. The first page alone is no whole list: Amazon can leave out its link to the next one. The first page is never its own next one ("again" in the log): the count of pages would begin anew, without end.
+    if (next && next !== p.link && p.page < 10 && (added || !(p.through > Date.now() - 20 * 60 * MIN))) { p.page++; askShop(p, next); } else { if (!next && p.page > 1 || p.page >= 10) p.through = Date.now(); ordersRead(p, next === p.link ? 'again' : undefined); }
     save(); return draw(p);
   }
   if (d.parcels) {
