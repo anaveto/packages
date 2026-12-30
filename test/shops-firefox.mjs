@@ -10,7 +10,7 @@
 // FIREFOX_BINARY: a Firefox of its own, never the user's, and of another kind than the default browser (https://www.mozilla.org/firefox/, or its Developer Edition); GECKODRIVER: https://github.com/mozilla/geckodriver/releases; the .xpi: https://addons.mozilla.org/firefox/addon/violentmonkey/.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -24,7 +24,8 @@ if (process.platform === 'darwin') {
 }
 /** The script runs on the page's own address only: here it gets the test's. */
 const mine = s => String(s).replaceAll(':8410/', ':8420/');
-const PROFILE = mkdtempSync(tmpdir() + '/parcels-profile-');
+const PROFILE = mkdtempSync(tmpdir() + '/parcels-profile-'), FF = mkdtempSync(tmpdir() + '/parcels-ff-');
+process.on('exit', () => [PROFILE, FF].forEach(d => rmSync(d, { recursive: true, force: true, maxRetries: 5 })));
 const READ = process.env.READ?.split(',').map(r => r.split(':'));
 const DAY = process.env.DAY, OWNDPD = DAY || process.env.LIVE;
 const server = READ || OWNDPD ? await standIn() : spawn(process.execPath, ['server.mjs'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT: '8420' }, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -105,7 +106,7 @@ const stand = createServer((q, a) => {
   if (q.url === '/probe.user.js') return a.writeHead(200, { 'Content-Type': 'text/javascript' }).end(PROBE);
   a.writeHead(200, { 'Set-Cookie': '_m_h5_tk=abc_1; Path=/' }).end('cookies: ' + (q.headers.cookie ?? 'none'));
 }).listen(8411, 'localhost');
-const driver = spawn(gecko, ['--port', '4455', '--allow-system-access', '--profile-root', mkdtempSync(tmpdir() + '/parcels-ff-')], { stdio: 'ignore' });
+const driver = spawn(gecko, ['--port', '4455', '--allow-system-access', '--profile-root', FF], { stdio: 'ignore' });
 const sleep = ms => new Promise(go => setTimeout(go, ms));
 let session = ''; const call = async (method, path, body) => { const r = await fetch('http://127.0.0.1:4455/session' + session + path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }), { value } = await r.json(); if (value?.error) throw Error(`${path}: ${value.error}: ${value.message}`); return value; };
 const run = (script, ...args) => call('POST', '/execute/sync', { script, args }), go = url => call('POST', '/url', { url });
