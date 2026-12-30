@@ -2,7 +2,7 @@
 // @name         Parcels: orders at shops
 // @name:en      Packages: orders at shops
 // @namespace    https://parcels-7q3k.netlify.app/
-// @version      1.10.0
+// @version      1.11.0
 // @description  Lets the packages page read your own orders with this browser's sign-in, and a company's own tracking page in a background tab. Only the package's state leaves this script.
 // @match        http://localhost:8410/*
 // @match        http://127.0.0.1:8410/*
@@ -74,7 +74,7 @@
 // ==/UserScript==
 (() => {
 'use strict';
-const VERSION = '1.10.0', AT_ONCE = 3;
+const VERSION = '1.11.0', AT_ONCE = 3;
 
 // ---- days and times as a shop writes them ----
 const DIGITS = [0x660, 0x6F0, 0x966, 0x9E6, 0xBE6, 0xC66, 0xCE6, 0xD66];
@@ -402,7 +402,14 @@ const brother = {
   host: /^store\.brother\.co\.uk$/,
   allows: u => brother.host.test(u.hostname) && /^\/account-management\/my-order\/?$/.test(u.pathname),
   async read(ask) {
-    const r = await request(ask.url), u = new URL(r.url), doc = parse(r.text);
+    let r = await request(ask.url), u = new URL(r.url), doc = parse(r.text);
+    // The shop's own sign-in lasts hours, the one of its sign-in service days: still signed in there, the answer is a form for the shop, which a browser sends off by itself.
+    const form = /\.b2clogin\.com$/i.test(u.hostname) && [...doc.querySelectorAll('form')].find(f => f.querySelector('[name="id_token"], [name="code"]')), to = form && new URL(form.getAttribute('action') || '', u);
+    if (to?.protocol === 'https:' && !to.port && brother.host.test(to.hostname)) {
+      r = await request(to.href, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: String(new URLSearchParams([...form.querySelectorAll('input[name]')].map(i => [i.getAttribute('name'), i.getAttribute('value') || '']))) });
+      if (!brother.allows(new URL(r.url))) r = await request(ask.url);
+      u = new URL(r.url); doc = parse(r.text);
+    }
     if (u.hostname !== 'store.brother.co.uk' && /(?:^|\.)(?:b2clogin\.com|microsoftonline\.com|microsoft\.com)$/i.test(u.hostname)) return { error: 'signin' };
     if (/^\/(?:user\/)?(?:signin|sign-in|identity(?:\.|$)|externallogin)/i.test(u.pathname) || doc.querySelector('form[name="signIn"], form[action*="/user/signin"], input[name="password"]')) return { error: 'signin' };
     if ([403, 429, 503].includes(r.status)) return { error: 'robot' };

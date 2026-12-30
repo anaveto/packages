@@ -366,6 +366,18 @@ test('eBay: an order, one in two parcels, the list, signed out', async () => {
   await w.paste('https://www.ebay.co.uk/mye/myebay/purchase'); await w.quiet(4); await w.paste(EBAY + n(5)); await w.page.getByRole('link', { name: 'Sign in at eBay' }).waitFor();
   assert.ok(!w.sent.some(b => /12-00000/.test(b))); assert.deepEqual(w.errors, []); await w.context.close();
 });
+test('Brother UK: signed out at the shop and still signed in at its sign-in service, the order is read with no step of the user; a form for another address is not sent', async () => {
+  const at = 'https://store.brother.co.uk/account-management/my-order?id=Entity-Order-00000000000000000000000000000001', B2C = 'https://brotheratyourside.b2clogin.com/brotheratyourside.onmicrosoft.com/oauth2/v2.0/authorize', got = []; let there = false, to = 'https://store.brother.co.uk', land = 'https://store.brother.co.uk/', keeps = true;
+  const shop = (url, r) => { got.push([r.method, new URL(url).hostname]); if (r.method === 'POST') { assert.deepEqual(Object.fromEntries(new URLSearchParams(r.data)), { state: 'a+b/c=', id_token: 'made.up&token' }); there = keeps; return { url: land, text: land === at ? pages.brother() : '<p>Home</p>' }; }
+    return there ? pages.brother() : { url: B2C, text: `<html><head><title>Submit this form</title></head><body><form id='auto' method='post' action='${to}'><div><input type='hidden' name='state' value='a+b/c='/><input type='hidden' name='id_token' value='made.up&amp;token'/></div></form><script>document.getElementById('auto').submit();</script></body></html>` }; };
+  const w = await open({ shop }), again = async () => { got.length = 0; await w.press(); await w.quiet(1); return got.map(g => g.join(' ')); }, P = 'POST store.brother.co.uk', G = 'GET store.brother.co.uk';
+  await w.paste(at); await w.quiet(1); assert.equal((await w.saved())[0].a.stage, 'registered'); assert.deepEqual(got.map(g => g.join(' ')), [G, P, G]);
+  assert.deepEqual(await again(), [G]); there = false; land = at; assert.deepEqual(await again(), [G, P]); assert.equal((await w.saved())[0].f, null);
+  // The shop does not take it, or the form is for somebody else: signed out, and no third try.
+  land = 'https://store.brother.co.uk/'; there = keeps = false; assert.deepEqual(await again(), [G, P, G]); assert.equal((await w.saved())[0].f.why, 'signin'); assert.match((await w.lines())[0], /Sign in at Brother/);
+  to = 'https://store.brother.co.uk.example'; assert.deepEqual(await again(), [G]); assert.equal((await w.saved())[0].f.why, 'signin');
+  await w.page.locator('summary .name').click(); await w.page.getByText('Tick "Keep me signed in" there. Then press "Refresh".').waitFor(); assert.ok(!w.sent.some(b => /made\.up|id_token/.test(b)), 'nothing of the sign-in goes to the server'); assert.deepEqual(w.errors, []); await w.context.close();
+});
 test('Brother UK: an order link is "Order placed" until the page has a tracking link, then followed as normal; two parcels; signed out', async () => {
   const ids = [1, 2, 3, 4].map(i => 'Entity-Order-0000000000000000000000000000000' + i), at = i => `https://store.brother.co.uk/account-management/my-order?id=${ids[i - 1]}`;
   const pagesBy = {}, got = [], asked = []; let out = false;

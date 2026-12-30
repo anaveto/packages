@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-m0z3ESoCp1sOiYBb/mAXHz/2aj8fQ+JvLsp6M38CkGQ='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-ATbltpjceSECc11j6FQDR7QPBzp4Juc72eTZA2WLlRk='; style-src 'sha256-GXzhqWEVprLBsGp+8w5YEr9FGXdtH4L8razXHdJGPlc='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="0845e9259c20">
+<meta name="version" content="a4ebc445680a">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -598,7 +598,7 @@ async function follow(p, company) {
 // ---- companies that answer only on their own page: shops.user.js opens it in a background tab ----
 // own: t when last read, id the company, said its answer, why it gave none, sign somebody has to sign, heard read by a script that knows a signature at every company
 const PAGES = { fedex: 'FedEx', 'royal-mail': 'Royal Mail', parcelforce: 'Parcelforce Worldwide', yunexpress: 'YunExpress', speedy: 'Speedy', usps: 'USPS', 'sf-express': 'SF Express', inpost: 'InPost', 'mondial-relay': 'Mondial Relay', 'dpd-uk': 'DPD UK', dhl: 'DHL' };
-const READS = '1.4.0', SEES = '1.6.0', SIGNS = '1.7.0', NEWEST = '1.10.0', YODEL = /^(?:J?JD\d{16}|8YDR\d{9}|\d{2}[A-Z]{3}\d{7}A\d{3})$/;
+const READS = '1.4.0', SEES = '1.6.0', SIGNS = '1.7.0', NEWEST = '1.11.0', YODEL = /^(?:J?JD\d{16}|8YDR\d{9}|\d{2}[A-Z]{3}\d{7}A\d{3})$/;
 /** A page that only a newer script reads, and since which one. */
 const SINCE = { dhl: '1.9.0' }, knows = id => !SINCE[id] || typeof script === 'string' && script.localeCompare(SINCE[id], 'en', { numeric: true }) >= 0;
 const setBy = (a, id) => a.due && a.dueBy === id && !a.dueEst && !a.dueTold;
@@ -739,7 +739,7 @@ function ownHelp(p) {
 }
 document.addEventListener('parcels-told', e => { try { const d = JSON.parse(e.detail), done = readings.get(d.id); readings.delete(d.id); silence(); done?.(d); } catch {} });
 function shopHelp(p) {
-  if (lock(p) === 'signin') return [el('div', { className: 'row' }, signIn(p), `Then press "Refresh${p.feed ? ' all' : ''}".`)];
+  if (lock(p) === 'signin') return [el('div', { className: 'row' }, signIn(p), `${p.shop === 'brother' ? 'Tick "Keep me signed in" there. ' : ''}Then press "Refresh${p.feed ? ' all' : ''}".`)];
   const ali = p.a && !p.a.due && fromAli(p) && list.find(q => q.feed && q.shop === 'aliexpress' && q.f?.why === 'signin');
   if (ali) return [el('div', { className: 'row' }, signIn(ali), 'AliExpress tells its own day of delivery to the buyer only.')];
   return lock(p) === 'script' ? install('Install the script') : [];
