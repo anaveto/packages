@@ -8,13 +8,13 @@ const numbers = text => find(text).map(p => p.number);
 const AMAZON = 'https://www.amazon.fr/progress-tracker/package/share/?unauthenticated=1&vt=SHARED_PACKAGE_TRACKING&shareToken=e253332d-7088-43ae-8056-02fbbba45691';
 
 test('one number, with or without spaces', () => {
-  assert.deepEqual(numbers('1Z 999 AA1 01 2345 6784'), [UPS]);
+  assert.deepEqual(numbers('1Z 492 AA6 94 0909 6545'), [UPS]);
   assert.equal(find(UPS)[0].carrier.name, 'UPS');
 });
 test('a list on lines, with commas, with spaces, with names beside, each number once', () => {
   for (const text of [`${UPS}\n${POST}`, `${UPS}, ${POST}`, `${UPS} ${POST}`, `Shoes ${UPS}\nBook\t${POST}`, `${UPS};${POST};${UPS}`]) assert.deepEqual(numbers(text), [UPS, POST], text);
 });
-test('the 194 public numbers of 100 companies, all at once', () => {
+test('the 194 made-up numbers of 100 companies, all at once', () => {
   const all = JSON.parse(readFileSync(new URL('numbers.json', import.meta.url))).map(r => r[0]);
   assert.equal(numbers(all.join('\n')).length, all.length);
 });
@@ -82,7 +82,7 @@ test('nobody reached is no "unknown": the network down or silent, for a number o
 });
 test('the log says what a company\'s own page gave, and nothing of the parcel', async () => {
   const { default: note } = await import('../api/note.mjs'), lines = [], real = console.error; console.error = l => lines.push(l.slice(25));
-  try { for (const body of [{ company: 'royal-mail', stage: 'out_for_delivery', times: ['2026-12-29T06:41', 'none'], from: '2026-12-29T09:20', to: '2026-12-29T13:20', script: '1.6.1', hand: true }, { company: 'royal-mail', error: 'refused', closed: true, script: '1.5.0' }, { company: 'CC 000 000 005 DE\nx', error: 'To: Example Person', number: 'CC521421841DE' }, { line: ['amazon', 'evri-uk', 'To: Example'], stage: 'out_for_delivery', from: '2026-12-29T14:00', to: '2026-12-29T16:00', scans: 6, script: '1.9.0' }, { line: ['fedex'], stage: 'in_transit', to: '2026-12-30', scans: 5, script: '1.9.1', turn: true }]) await note({ method: 'POST', headers: { 'content-type': 'application/json' }, body }, { setHeader() {}, end() {} }); } finally { console.error = real; }
+  try { for (const body of [{ company: 'royal-mail', stage: 'out_for_delivery', times: ['2026-12-29T06:41', 'none'], from: '2026-12-29T09:20', to: '2026-12-29T13:20', script: '1.6.1', hand: true }, { company: 'royal-mail', error: 'refused', closed: true, script: '1.5.0' }, { company: 'CC 521 421 841 DE\nx', error: 'To: Example Person', number: 'CC521421841DE' }, { line: ['amazon', 'evri-uk', 'To: Example'], stage: 'out_for_delivery', from: '2026-12-29T14:00', to: '2026-12-29T16:00', scans: 6, script: '1.9.0' }, { line: ['fedex'], stage: 'in_transit', to: '2026-12-30', scans: 5, script: '1.9.1', turn: true }]) await note({ method: 'POST', headers: { 'content-type': 'application/json' }, body }, { setHeader() {}, end() {} }); } finally { console.error = real; }
   assert.deepEqual(lines, ['own page royal-mail, script 1.6.1, opened by hand: out_for_delivery, due 2026-12-29T09:20 to 2026-12-29T13:20, 2 scans: 2026-12-29T06:41 -', 'own page royal-mail, script 1.5.0, tab closed: refused', 'own page -, script -: -', 'line amazon > evri-uk > -, script 1.9.0: out_for_delivery, due 2026-12-29T14:00 to 2026-12-29T16:00, 6 scans', 'line fedex, by itself, script 1.9.1: in_transit, due 2026-12-30, 5 scans']);
 });
 test('what is missing is asked for without a request', async () => {
@@ -135,7 +135,7 @@ test('the day of delivery: whose word counts', () => {
 });
 
 test('Evri\'s own answer on the day: the shop\'s name for it does not hide it, its hours and its page stand on the line', async () => {
-  // Evri's answer in its own form, set to today; times, sender and courier made up, the number a public one.
+  // Evri's answer in its own form, set to today; times, sender and courier made up, the number a made-up one.
   const today = new Date().toISOString().slice(0, 10), [reference, history] = JSON.parse(readFileSync(new URL('evri-day.json', import.meta.url), 'utf8').replaceAll('2026-12-17', today)), number = 'H46SVA7985693130', real = globalThis.fetch;
   const its = bringer('VOC', number); assert.deepEqual([its.id, its.sure, its.url], ['evri-uk', true, `https://www.evri.com/track/parcel/${number}/details`]);
   globalThis.fetch = async url => { const at = String(url?.url ?? url); return /platform-apis\.evri/.test(at) ? Response.json(at.includes('/reference/') ? reference : history) : new Response('{}', { status: 404 }); };

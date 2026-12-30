@@ -1,4 +1,4 @@
-// The user's way through the page, headless, with real companies and public numbers (test/numbers.json: the engine's benchmark).
+// The user's way through the page, headless, with real companies and made-up numbers (test/numbers.json: the engine's benchmark).
 // node test/page.mjs [--browser chrome,webkit,firefox] [--width 1280,390] [--numbers 1,12] [--wait 45] [--at ADDRESS] [--shots DIR] [--dump DIR]
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

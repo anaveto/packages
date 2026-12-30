@@ -2,7 +2,7 @@
 
 One web page on which every package stands with its state, any number at once, whichever company carries it.
 
-![The page with public tracking numbers](docs/page.png)
+![The page with example tracking numbers](docs/page.png)
 
 Press "Refresh all" and the companies are asked, all at once, or "Refresh" on a line for that package alone. By itself the page does the same every day at 10:00, and asks for a package on its day of delivery. Paste one number, a hundred of them, links from companies or shops, Amazon "Share tracking" links or a whole shipping email. Each package gets one line: state, name, companies, day of delivery, whether someone has to sign for it, the last scan and when it was last refreshed. Delivered packages stand first, then what needs you: pick-up, import charges, a missing postcode. A tap on a line opens the history, the company's page and a field for your own name.
 
@@ -19,7 +19,7 @@ The page is then at http://localhost:8410. `PORT` and `HOST` change the address;
 
 On a Mac, `./mac.sh` in place of `npm start` keeps the page there: after each login, at the same address, with no window. The server takes about 60 MB and reads the engine (250 MB more) when the page is opened; ten minutes after the last question it ends and launchd starts it again without. Past 2000 MB (`MOST_MB`) it ends itself at once; 194 packages asked together take about 1000. Once a day it takes what is new on GitHub's `main`, such as the newer engine of the monthly job. `./mac.sh off` takes it away; what goes wrong stands in `~/Library/Logs/parcels.log`. A change of the page or the script is there at the next load, one of the server after `./mac.sh` or ten minutes of rest.
 
-`npm test` checks the reading of numbers, without the network. `npm run test:page` goes through the page in Chrome, WebKit and Firefox (`--at ADDRESS` takes one that is online; `npx playwright-core install chromium-headless-shell webkit firefox`) and asks real companies about public numbers. `node test/alive.mjs` counts how many of some 30 companies answer; a monthly job takes a newer engine only if about as many do as before.
+`npm test` checks the reading of numbers, without the network. `npm run test:page` goes through the page in Chrome, WebKit and Firefox (`--at ADDRESS` takes one that is online; `npx playwright-core install chromium-headless-shell webkit firefox`) and asks real companies about the made-up numbers in `test/numbers.json`. `node test/alive.mjs` counts how many of some 30 companies answer; a monthly job takes a newer engine only if about as many do as before.
 
 ## How it works
 

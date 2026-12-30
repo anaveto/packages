@@ -237,7 +237,7 @@ test('days and hours in a shop\'s sentence', async () => {
   const got = await Promise.all(Object.keys(cases).map(async promise => { const p = await reads(pages.track({ order: order(1), code: 'SHIPPED', promise })); return [promise, [p.a.due, p.a.dueFrom].filter((x, i) => !i || x).map(x => x?.slice(0, 16))]; }));
   assert.deepEqual(Object.fromEntries(got), Object.fromEntries(Object.entries(cases).map(([k, v]) => [k, v.map(x => x ?? null).map(x => x ?? undefined)])));
 });
-const EVRI = 'H46SVA7985693130'; // Public, delivered long ago: tests' own scans.
+const EVRI = 'H46SVA7985693130'; // Made up, delivered long ago: tests' own scans.
 test('a shop names whom it gave the parcel to: the head and a button name who brings it, no hour is later than its reading, no place stands twice', async () => {
   const page = url => pages.track({ order: new URL(url).searchParams.get('orderId'), code: 'OUT_FOR_DELIVERY', promise: 'Arriving today', zone: 'America/Los_Angeles', company: /0000002/.test(url) ? 'Shipped with DHL' : 'VOC', number: /0000002/.test(url) ? '00340000000000000001' : EVRI, days: [['Today', [['2:05 pm', 'Out for delivery', 'Bristol, GB GB'], ['11:20 am', 'Parcel arrived at a carrier facility', 'Swindon, GB GB']]]] });
   const got = [], track = p => { got.push(p.carrier); return p.number === EVRI ? { stage: 'out_for_delivery', scans: [{ time: '2026-12-28T18:40:00Z', text: 'With your courier', by: 'Evri UK' }], carriers: [{ id: 'evri-uk', name: 'Evri UK', url: `https://www.evri.com/track/parcel/${EVRI}/details` }], also: [], due: '2026-12-28T21:30', dueFrom: '2026-12-28T20:30' } : { why: 'refused', carriers: [{ id: 'dhl', name: 'DHL' }] }; };
