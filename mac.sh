@@ -1,5 +1,5 @@
 #!/bin/bash
-# The page on this Mac alone: http://localhost:8410, there after each login, whatever ends the server.
+# The page on this Mac: http://localhost:8410, there after each login, whatever ends the server. Other devices on the same network open it by the link of "To another device".
 #
 #   ./mac.sh         sets it up from this folder, or anew after a change of the server (the page and the script are read at each load)
 #   ./mac.sh update  takes what is new on GitHub's main, for example the newer engine that the monthly job there has tested; runs daily at 11:10
@@ -38,7 +38,7 @@ case "${1:-}" in
   '')
     sound; [ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund; npm run -s build; git rev-parse HEAD > dist/of
     agent $name "<key>ProgramArguments</key><array><string>$(command -v node)</string><string>$here/server.mjs</string></array>
-	<key>EnvironmentVariables</key><dict><key>IDLE_MINUTES</key><string>10</string></dict>
+	<key>EnvironmentVariables</key><dict><key>IDLE_MINUTES</key><string>10</string><key>LIST</key><string>$HOME/.local/state/packages-list</string></dict>
 	<key>RunAtLoad</key><true/>
 	<key>KeepAlive</key><true/>"
     agent $name-update "<key>ProgramArguments</key><array><string>$here/mac.sh</string><string>update</string></array>

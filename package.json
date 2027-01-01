@@ -11,12 +11,13 @@
     "build": "node build.mjs",
     "prepare": "node build.mjs",
     "start": "node server.mjs",
-    "test": "node --test test/find.test.mjs test/field.test.mjs test/shops.test.mjs test/live.test.mjs",
+    "test": "node --test test/find.test.mjs test/field.test.mjs test/shops.test.mjs test/live.test.mjs test/list.test.mjs test/devices.test.mjs",
     "test:page": "node test/page.mjs && node test/steps.mjs"
   },
   "dependencies": {
     "esbuild": "0.28.2",
-    "universal-parcel-scraper": "0.1841.6"
+    "universal-parcel-scraper": "0.1841.6",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "playwright-core": "1.63.0"

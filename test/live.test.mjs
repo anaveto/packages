@@ -128,7 +128,7 @@ test('a shop not reached is asked no more by itself; the state stays, the next p
 });
 test('a new package is asked at once, for itself alone; loading, saving, coming back, hours and the script ask nothing', async () => {
   const d = { own: 23, done: 10, at: [51.45, -0.05], after: 'AB1 2CD' }, w = await open({ amazon: amazon({ stops: '5', at: [51.487, 0.012] }), dpd: dpd(d), track: byDpd(d), live: nobody }, { turns: false });
-  const outside = () => w.every.filter(u => !/^\/(?:$|favicon|icon|version|api\/find$)|^data:/.test(u)), count = () => [w.asked, w.fed, w.tiles, outside()].map(l => l.length), text = () => w.page.locator('#count').innerText();
+  const outside = () => w.every.filter(u => !/^\/(?:$|favicon|icon|version|api\/find$|api\/list\?)|^data:/.test(u)), count = () => [w.asked, w.fed, w.tiles, outside()].map(l => l.length), text = () => w.page.locator('#count').innerText();
   const back = async () => { for (const hidden of [true, false]) await w.page.evaluate(y => { Object.defineProperty(document, 'hidden', { value: y, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); for (const e of ['blur', 'focus', 'pageshow', 'online']) dispatchEvent(new Event(e)); }, hidden); };
   const idle = async want => { const same = async step => { await w.pass(1); assert.deepEqual(count(), want, `${step}: ${outside().join()}`); };
     await same('left alone'); await back(); await same('back in the tab'); await w.pass(300); await same('five hours'); await w.page.reload(); await same('loaded again'); await w.page.evaluate(() => { document.dispatchEvent(new CustomEvent('parcels-page')); }); await same('the script says hello'); };

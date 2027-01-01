@@ -15,21 +15,31 @@ npm install
 npm start
 ```
 
-The page is then at http://localhost:8410. `PORT` and `HOST` change the address; the page has no password, so `HOST` should name a private network only.
+The page is then at http://localhost:8410. `PORT` and `HOST` change the address; the page has no password, so `HOST` should name a private network only. `LIST=FOLDER` keeps one list for all of one's devices, as below.
 
 On a Mac, `./mac.sh` in place of `npm start` keeps the page there: after each login, at the same address, with no window. The server takes about 60 MB and reads the engine (250 MB more) when the page is opened; ten minutes after the last question it ends and launchd starts it again without. Past 2000 MB (`MOST_MB`) it ends itself at once; 194 packages asked together take about 1000. Once a day it takes what is new on GitHub's `main`, such as the newer engine of the monthly job. `./mac.sh off` takes it away; what goes wrong stands in `~/Library/Logs/parcels.log`. A change of the page or the script is there at the next load, one of the server after `./mac.sh` or ten minutes of rest.
+
+## On an iPhone
+
+With `mac.sh`, or `LIST=FOLDER npm start`, the list stands in that folder (`~/.local/state/packages-list` on a Mac) and is the same on every device. Press "To another device" on the computer, point the iPhone's camera at the code and tap the link. The page opens with the same packages; what is added, named or removed on one device is so on the other at once.
+
+- The iPhone has to be on the same network as the computer, and the computer awake. The link names the computer, not its address, so it stays the same on another network.
+- "Refresh" on the iPhone is done by the page that is open on the computer, whose script reads the shops. When none is open there, the server asks the companies, and the orders at shops stay as they were.
+- The link holds a key of 128 random bits. Another device on the network gets nothing without it; whoever has the link and is on that network can see and change the list. The link is plain `http`: somebody who can listen in on the network can read what passes. A new key makes the old link worthless: delete `key` in the folder and run `./mac.sh`.
+- The key of Ship24 is not given to other devices. The places of a driver on the road are passed on and written nowhere.
 
 `npm test` checks the reading of numbers, without the network. `npm run test:page` goes through the page in Chrome, WebKit and Firefox (`--at ADDRESS` takes one that is online; `npx playwright-core install chromium-headless-shell webkit firefox`) and asks real companies about the made-up numbers in `test/numbers.json`. `node test/alive.mjs` counts how many of some 30 companies answer; a monthly job takes a newer engine only if about as many do as before.
 
 ## How it works
 
-- `index.html` is the whole page: no framework, no request to any other place. The list is kept in the browser.
+- `index.html` is the whole page: no framework, no request to any other place. The list is kept in the browser, and with `LIST` by the server, too.
+- `shared.mjs` is that list on the server: one file, and a stream to each open page that carries every change.
 - `track.mjs` reads the numbers and asks the companies through [universal-parcel-scraper](https://github.com/plhery/universal-parcel-scraper), without a key or an account. `build.mjs` bundles it so that it starts fast.
 - Until 29 December 2026 the page stood at Netlify (`netlify.toml`, `netlify/server/index.mjs`). Nothing is published there any more.
 - `ship24.mjs` asks Ship24's official interface, with a key, for the companies that turn programs away, when nobody else had the parcel.
 - `api/find.mjs` and `api/track.mjs` are the two handlers, `server.mjs` serves them on one's own computer.
 - The company is asked first. When it gives nothing, Ship24, Ordertracker, Track718 and UPU are asked. All of them receive the number, and a postcode if you gave one.
-- "To another device", hidden at `localhost`, which no other device reaches, makes a link that holds the list after its `#`, which browsers do not send to a server. Whoever has the link can read the numbers, names, postcodes and the key in it.
+- "To another device" without `LIST`, hidden at `localhost`, which no other device reaches then, makes a link that holds the list after its `#`, which browsers do not send to a server. Whoever has the link can read the numbers, names, postcodes and the key in it.
 
 ## Signature
 

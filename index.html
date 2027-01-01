@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-yN/TA3xVn9m621mfKxEjMihvxIpwHl41EFwyfuV6JOY='; style-src 'sha256-KLDaVRKRi8r44jqhL1ct9lrL3J0qWlCOCRD0PaA2zHQ='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-fIx24tNgroHD41Tuict7rZZNMWPu8tp1zMtEQbMrcCM='; style-src 'sha256-SZiHFcfH8e16TZnH3dHx+m2jdFffxkTHpa6/IlgLZEc='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="ac03458327e5">
+<meta name="version" content="718b5af9cdab">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -91,6 +91,7 @@ a:not(.out) { color: var(--move); }
   .panel input, .panel .number { flex: 1 1 10rem; }
   .scans li { grid-template-columns: 1fr; padding: .4rem 0; }
 }
+#invite { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 1rem 0; } #invite img { width: 15rem; max-width: 100%; border-radius: .5rem; } #invite p { flex: 1 1 16rem; max-width: 34rem; }
 </style>
 <body data-1p-ignore><!-- No field here is a sign-in: 1Password leaves them alone. -->
 <h1>Packages</h1>
@@ -105,8 +106,10 @@ a:not(.out) { color: var(--move); }
 <script>
 'use strict';
 const $ = id => document.getElementById(id), KEY = 'parcels', MIN = 60000;
+/** Opened by the link of "To another device": the list lies on the computer that gave the link, this browser keeps none of it. */
+const AWAY = /^\/[\w-]{22}\/$/.test(location.pathname), disk = { getItem: k => AWAY ? null : localStorage.getItem(k), setItem: (k, v) => { if (!AWAY) localStorage.setItem(k, v); } };
 const KEYAT = 'parcels-key', isKey = t => /^\s*apik_[\w-]{10,200}\s*$/.test(t);
-let secret; try { secret = localStorage.getItem(KEYAT) || undefined; } catch {}
+let secret; try { secret = disk.getItem(KEYAT) || undefined; } catch {}
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null && k !== '')); return e; };
 /** One state carries one word on the whole page, whichever shop or company it comes from: Amazon's, and one of the page's own where Amazon has none. */
 const STAGES = {
@@ -146,9 +149,11 @@ const FIRST = ['failed_attempt', 'ready_for_pickup', 'exception'];
 // of the line whose package it is further on, with a number of its own there: it has no line,
 // postcode/phone/house, a last answer, t its time, f why the newest try gave none, need what is missing
 let list = load();
-function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(list, (k, v) => ['busy', 'reading', 'going', 'next', 'since'].includes(k) ? undefined : v)); }
+function load() { try { return JSON.parse(disk.getItem(KEY)) || []; } catch { return []; } }
+const LOOSE = ['busy', 'reading', 'going', 'next', 'since'];
+function save() { store(); dirty = true; push(); }
+function store() {
+  try { disk.setItem(KEY, JSON.stringify(list, (k, v) => LOOSE.includes(k) ? undefined : v)); }
   catch { say('This browser keeps nothing: the list is gone when the page closes.'); }
 }
 const key = p => p.n || p.link;
@@ -273,7 +278,7 @@ function line(p) {
   const news = p.a ? p.a.todo || sentence(scan) : lock(p) === 'signin' ? '' : why(p);
   const text = (cls, t) => el('span', { className: cls, textContent: t, title: t }), road = onRoad(p);
   const cell = road ? text('news good', [road, p.a.todo].filter(Boolean).join(' · ')) : text('news' + (p.a?.todo ? ' fair' : ''), (old ? `(${ago(p.t)}) ` : '') + news);
-  if (oldScript(p)) cell.prepend(newScript(), ' ');
+  if (oldScript(p) && !AWAY) cell.prepend(newScript(), ' ');
   if (lock(p) === 'signin') cell.prepend(signIn(p), ' ');
   const sign = text('sign' + (signs(p) ? ' bad' : ''), p.feed ? '' : String(signs(p))); if (!p.feed) sign.title = signs(p) ? 'Someone has to sign for it' : 'No company asks for a signature';
   const refreshed = text('refreshed', p.t ? ago(p.t) : 'never'); refreshed.title = p.t ? `Last refreshed ${full(new Date(p.t).toISOString())}` : 'Not refreshed yet';
@@ -378,17 +383,17 @@ function place() {
   if (focus !== document.activeElement && focus.isConnected) focus.focus({ preventScroll: true });
   const all = shown.filter(p => !p.feed), n = f => all.filter(f).length, part = (c, t) => c ? `, ${c} ${t}` : '';
   const text = `${all.length} package${all.length === 1 ? '' : 's'}` + part(n(p => p.a?.stage === 'out_for_delivery'), 'out for delivery') + part(n(p => p.a?.stage === 'ready_for_pickup'), 'available for pickup')
-    + part(n(p => p.a?.stage === 'delivered'), 'delivered') + part(n(p => p.busy), 'being asked') + (orders ? ', your orders being read' : '') + (running ? '' : (last ? ` · ${asOf(last)}` : '') + ' · refreshes itself daily at 10:00');
-  if ($('count').textContent !== text) $('count').textContent = text;
+    + part(n(p => p.a?.stage === 'delivered'), 'delivered') + part(n(p => p.busy), 'being asked') + (orders ? ', your orders being read' : '') + (running ? '' : (last ? ` · ${asOf(last)}` : '') + (AWAY && !joined ? ' · not connected to the Mac' : ' · refreshes itself daily at 10:00'));
+  const told = AWAY && !joined && !all.length ? 'Not connected to the Mac yet' : text; if ($('count').textContent !== told) $('count').textContent = told;
   // The tab's name counts the delivered packages, which wait to be picked up, until they are removed.
   const done = n(p => p.a?.stage === 'delivered'), name = done ? `${done} NEW DELIVER${done === 1 ? 'Y' : 'IES'}` : 'Packages'; if (document.title !== name) document.title = name;
-  $('bar').hidden = !shown.length && !script; $('head').hidden = !shown.length; $('newer').hidden = !script || upToDate;
+  $('bar').hidden = !shown.length && !script && !shares; $('all').hidden = AWAY && !shown.length; $('head').hidden = !shown.length; $('newer').hidden = AWAY || !script || upToDate; push();
 }
 
 // ---- asking ----
 const post = (path, body, signal) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
 function takeKey(text) {
-  secret = text.trim(); try { localStorage.setItem(KEYAT, secret); } catch {}
+  secret = text.trim(); try { disk.setItem(KEYAT, secret); } catch {}
   const waiting = list.filter(p => p.f && (p.f.key || ['key', 'plan', 'quota'].includes(p.f.why)));
   for (const p of waiting) { p.f = null; draw(p); }
   save(); say('Key kept in this browser. It goes only to this page\'s server and Ship24, with the next "Refresh all".');
@@ -461,9 +466,9 @@ const SHOPWHY = {
 const SHOPSTATE = { script: ['Script needed', 'fair'], signin: ['Signed out', 'fair'], none: ['Not found', 'soft'] };
 let script, reads, hearsSign, sees, upToDate, settled; // upToDate: the script is the one this page gives out
 /** What the user removed, by address and by order/shipment: the shop's list does not bring it back. */
-let gone; try { gone = new Set(JSON.parse(localStorage.getItem('parcels-gone')) || []); } catch { gone = new Set(); }
+let gone; try { gone = new Set(JSON.parse(disk.getItem('parcels-gone')) || []); } catch { gone = new Set(); }
 const marks = p => [p.link, ...(p.alt || []), p.id].filter(Boolean);
-function forget(p, back) { for (const m of marks(p)) back ? gone.delete(m) : gone.add(m); try { localStorage.setItem('parcels-gone', JSON.stringify([...gone].slice(-500))); } catch {} }
+function forget(p, back) { for (const m of marks(p)) back ? gone.delete(m) : gone.add(m); try { disk.setItem('parcels-gone', JSON.stringify([...gone].slice(-500))); } catch {} }
 const removed = link => { const q = new URL(link).searchParams, order = q.get('orderId') || q.get('orderID') || q.get('tradeOrderId') || q.get('id'); return gone.has(link) || gone.has(`${order}/`) || gone.has(`${order}/${q.get('shipmentId') || q.get('mailNo') || q.get('trackingNumber')}`); };
 /** The list of orders of each Amazon in use, amazon.co.uk always: a line of its own, seen only when it cannot be read. AliExpress's and eBay's once a parcel of theirs is here: never seen. */
 const fromAli = p => p.shop === 'aliexpress' || !p.shop && p.a?.stage !== 'delivered' && !!p.a?.carriers.some(c => c.id === 'aliexpress');
@@ -483,7 +488,7 @@ const reading = () => list.some(p => p.shop === 'amazon' && p.busy);
 const lock = p => p.shop ? p.f?.why : !inOrder(p) ? '' : !script ? 'script' : reading() ? '' : list.some(q => q.feed && q.shop === 'amazon' && q.f?.why === 'signin') ? 'signin' : 'none';
 const asked = new Map();
 const tell = (name, what) => document.dispatchEvent(new CustomEvent(name, { detail: JSON.stringify(what || {}) }));
-const signIn = p => el('a', { href: p.shop ? p.link : list.find(q => q.feed && q.shop === 'amazon')?.link, target: '_blank', rel: 'noopener noreferrer', textContent: `Sign in at ${SHOPS[p.shop || 'amazon'].name}` });
+const signIn = p => AWAY ? el('span', { textContent: `Sign in at ${SHOPS[p.shop || 'amazon'].name} on the Mac` }) : el('a', { href: p.shop ? p.link : list.find(q => q.feed && q.shop === 'amazon')?.link, target: '_blank', rel: 'noopener noreferrer', textContent: `Sign in at ${SHOPS[p.shop || 'amazon'].name}` });
 /** A shop's address without what changes from click to click, also out of the link of an email around it. */
 function shopLink(text) {
   let u; try { u = new URL(text); } catch { return; }
@@ -508,6 +513,7 @@ let still; const silence = () => { clearTimeout(still); if (asked.size || readin
 function askShop(p, url = p.link, share = false) {
   if (!running || p.busy || p.feed && !script) return;
   if (p.feed && url === p.link) p.since = Date.now();
+  if (AWAY) { if (p.share) { p.busy = true; draw(p); follow(p); } return; } // Without the computer's page only what the server can ask.
   if (script) { const id = crypto.randomUUID(); p.busy = true; if (url === p.link) p.page = 1; asked.set(id, p); draw(p); silence(); tell('parcels-ask', { id, url, share, clock: p.clock }); }
   else if (!settled) { p.busy = true; draw(p); setTimeout(() => { settled = true; p.busy = false; askShop(p); }, 1500); }
   else if (p.share) { p.busy = true; draw(p); follow(p); }
@@ -517,7 +523,7 @@ function askShop(p, url = p.link, share = false) {
 }
 /** The button for the script, in sight on the first line that needs it. */
 function offer(p) {
-  if (script || !p) return;
+  if (script || AWAY || !p) return;
   if (rows.has(p) && ![...rows.values()].some(r => r.details.open)) rows.get(p).details.open = true;
 }
 function drop(p) { const more = further(p); if (more) drop(more); const at = list.indexOf(p); if (at >= 0) list.splice(at, 1); rows.get(p)?.li.remove(); rows.delete(p); }
@@ -630,7 +636,7 @@ async function readAt(p, company, { said, ...d }) {
 /** With every question for the line; a tab is not opened twice within five minutes. DPD UK needs no tab. */
 async function own(p) {
   const ids = wants(p);
-  if (!running || !reads || p.reading || p.busy || !ids.length || !ids.includes('dpd-uk') && !p.own?.why && p.own?.t > Date.now() - 5 * MIN) return;
+  if (!running || AWAY || !reads || p.reading || p.busy || !ids.length || !ids.includes('dpd-uk') && !p.own?.why && p.own?.t > Date.now() - 5 * MIN) return;
   p.reading = true; draw(p);
   for (const id of ids) {
     const d = id === 'dpd-uk' && pauses().dpd > Date.now() ? { error: 'refused' } : await readAt(p, id, await peek(p, id));
@@ -673,7 +679,7 @@ const rests = () => list.some(p => FAILED.includes(p.guess?.why) && p.guess.t > 
 /** Each parcel once a day, one after the other and only while nothing else is asked; one that fails stops all for three hours. */
 async function guess() {
   const now = Date.now(), failed = p => FAILED.includes(p.guess?.why);
-  if (!running || !reads || rests() || list.some(p => p.busy || p.reading)) return;
+  if (!running || AWAY || !reads || rests() || list.some(p => p.busy || p.reading)) return;
   const [p] = list.filter(p => named.has(p) && dayless(p) && !(p.guess?.t > now - (failed(p) ? REST : 1440 * MIN))).sort((a, b) => (a.guess?.t || 0) - (b.guess?.t || 0)); if (!p) return;
   p.reading = 'day'; draw(p);
   const d = await peek(p, 'parcelsapp'); p.reading = false;
@@ -732,8 +738,8 @@ function ownHelp(p) {
   if (id === 'dpd-uk' && brings(p)) return []; // Said under the line, with the driver.
   if (!id) return script && settled && !reads && dayless(p) ? [el('p', { textContent: "No company names a day yet. The newer script reads parcelsapp's estimate in this browser." }), ...install('Update the script')] : [];
   if (p.reading) return [el('p', { className: 'soft', textContent: `${whose(id)} is being read${id === 'dpd-uk' ? '' : ' in a background tab'}.` })];
-  if (reads && o?.signin && o.id === 'dpd-uk' && p.a?.stage !== 'delivered') return [el('p', { textContent: 'DPD names the day and the hour only after its own sign-in. Press "Open DPD UK page", type the postcode there, then press "Refresh". The sign-in lasts a day.' })];
-  if (reads) return o?.why ? [el('p', { className: 'soft', textContent: `${whose(o.by)} ${OWNWHY[o.why] || OWNWHY.unread}, ${ago(o.t)}. It is read again with the next "Refresh".` }), ...(whose(o.by) !== `${PAGES[o.by]}'s own page` || o.by === 'dpd-uk' || o.why === 'unknown' ? [] : sees ? [el('p', { textContent: `Press "Open ${PAGES[o.by]} page": what it shows there comes into this line.` })] : [el('p', { textContent: 'The newer script also reads that page when you open it.' }), ...install('Update the script')])] : [];
+  if (reads && o?.signin && o.id === 'dpd-uk' && p.a?.stage !== 'delivered') return [el('p', { textContent: (AWAY ? 'On the Mac: ' : '') + 'DPD names the day and the hour only after its own sign-in. Press "Open DPD UK page", type the postcode there, then press "Refresh". The sign-in lasts a day.' })];
+  if (reads) return o?.why ? [el('p', { className: 'soft', textContent: `${whose(o.by)} ${OWNWHY[o.why] || OWNWHY.unread}, ${ago(o.t)}. It is read again with the next "Refresh".` }), ...(AWAY || whose(o.by) !== `${PAGES[o.by]}'s own page` || o.by === 'dpd-uk' || o.why === 'unknown' ? [] : sees ? [el('p', { textContent: `Press "Open ${PAGES[o.by]} page": what it shows there comes into this line.` })] : [el('p', { textContent: 'The newer script also reads that page when you open it.' }), ...install('Update the script')])] : [];
   if (!settled || lock(p) === 'script') return [];
   return [el('p', { textContent: `${PAGES[id]} tells ${['fedex', 'dpd-uk'].includes(id) && p.a ? 'the day of delivery' : 'more'} only on its own page. ${script ? 'The newer script' : 'A small script'} reads it in this browser.` }), ...install(script ? 'Update the script' : 'Install the script')];
 }
@@ -751,12 +757,15 @@ const toScript = (textContent, className = '') => el('a', { className, href: '/s
   e.preventDefault(); setTimeout(empty, 2000); addEventListener('pagehide', empty);
 } });
 function install(name) {
+  if (AWAY) return [];
   return [el('div', { className: 'row' }, toScript(name, 'out main'),
     'Then press "Refresh".'), el('p', { className: 'soft' }, 'No install page opened? The script needs ', el('a', { href: 'https://addons.mozilla.org/firefox/addon/violentmonkey/', target: '_blank', rel: 'noopener noreferrer', textContent: 'Violentmonkey' }), ' first.')];
 }
 document.addEventListener('parcels-answer', e => { try { took(JSON.parse(e.detail)); } catch {} });
+/** What the script of this version can do. */
+function itIs(version, live) { const since = v => version.localeCompare(v, 'en', { numeric: true }) >= 0; drives = live === true; reads = since(READS); sees = since(SEES); hearsSign = since(SIGNS); upToDate = since(NEWEST); script = version; }
 document.addEventListener('parcels-shops', e => {
-  script = settled = true; try { const { version, live } = JSON.parse(e.detail), had = reads; drives = live === true; reads = version.localeCompare(READS, 'en', { numeric: true }) >= 0; sees = version.localeCompare(SEES, 'en', { numeric: true }) >= 0; hearsSign = version.localeCompare(SIGNS, 'en', { numeric: true }) >= 0; upToDate = version.localeCompare(NEWEST, 'en', { numeric: true }) >= 0; script = version; if (had !== undefined) return; } catch {}
+  script = settled = true; try { const { version, live } = JSON.parse(e.detail), had = reads; itIs(version, live); dirty = true; push(); if (had !== undefined) return; } catch {}
   // Nothing is asked yet: the lines say what the next press brings.
   for (const p of list) { if (p.f?.why === 'script') p.f = null; if (rows.has(p)) draw(p); } place(); });
 
@@ -765,7 +774,7 @@ document.addEventListener('parcels-shops', e => {
 const DRIVERS = { amazon: ['Amazon', true], dpd: ['DPD', true], 'arrow-xl': ['ArrowXL'], bpost: ['bpost'] };
 /** key(p) → who, d the last answer { at, driver, home, stops, minutes, from, to, picture }, why it gave none, on: a driver is on the road, el what stands under the line */
 const live = new Map(), hears = new Map(), unasked = new WeakSet(); let drives; // unasked: asked on this page, its driver not yet
-const PAUSE = 'parcels-pause', pauses = () => { try { return JSON.parse(localStorage.getItem(PAUSE)) || {}; } catch { return {}; } };
+const PAUSE = 'parcels-pause', pauses = () => { try { return JSON.parse(disk.getItem(PAUSE)) || {}; } catch { return {}; } };
 /** The company that brings the parcel today, where it is one of those above. */
 function brings(p) {
   if (p.a?.stage !== 'out_for_delivery') return;
@@ -806,9 +815,10 @@ async function ride(p) {
   if (!who || !list.includes(p)) return;
   if (!l) live.set(k, l = { who, el: el('div', { className: 'ride' }) });
   const r = rows.get(p); if (r.summary.nextSibling !== l.el) r.summary.after(l.el);
+  if (AWAY && theirs) { const was = l.on; Object.assign(l, { d: undefined, why: undefined, on: false, busy: false }, theirs.rides[k]); if (l.on && !was && p.shut !== new Date().toDateString()) r.details.open = true; }
   show(p, l);
   const [, byScript] = DRIVERS[who];
-  if (!running || l.busy || p.busy || p.reading || !unasked.has(p) || byScript && !drives) return;
+  if (!running || l.busy || p.busy || p.reading || !unasked.has(p) || byScript && (AWAY || !drives)) return;
   unasked.delete(p);
   if (pauses()[who] > Date.now()) { l.why = 'busy'; return show(p, l); }
   l.busy = true; mark(p);
@@ -819,7 +829,7 @@ async function ride(p) {
   l.busy = false; mark(p); if (live.get(k) !== l || !list.includes(p)) return;
   if (d.error === 'signin' && who === 'dpd' && !own) d.error = 'postcode';
   const was = l.on; l.why = d.error;
-  if (d.error === 'busy') try { localStorage.setItem(PAUSE, JSON.stringify({ ...pauses(), [who]: Date.now() + 60 * MIN })); } catch {}
+  if (d.error === 'busy') try { disk.setItem(PAUSE, JSON.stringify({ ...pauses(), [who]: Date.now() + 60 * MIN })); } catch {}
   // A question that got lost keeps the last place, with its time; a refusal ends it.
   if (!['offline', 'slow'].includes(d.error)) {
     l.d = d.error || d.done ? undefined : { at: d.at, driver: point(d.driver), home: point(d.home), stops: numeric(d.stops, 999), minutes: numeric(d.minutes, 1440), from: d.from, to: d.to, picture: /^data:image\/(png|jpeg|webp);base64,[\w+/=]+$/.test(d.picture || '') ? d.picture : undefined };
@@ -841,10 +851,10 @@ function show(p, l) {
   const help = needsScript(p) ? 'script' : l.why || ''; if (l.told === help + !!script) return;
   l.told = help + !!script; l.help?.remove(); l.help = undefined;
   const say = text => el('p', { textContent: text });
-  const kids = help === 'script' ? [el('p', {}, newScript(), ` to see ${name}'s driver here. Then press "Refresh".`)]
+  const kids = help === 'script' ? AWAY ? [] : [el('p', {}, newScript(), ` to see ${name}'s driver here. Then press "Refresh".`)]
     : help === 'postcode' ? [say(l.who === 'dpd' ? 'Your postcode, for DPD\'s live map: it goes to DPD only.' : `Your postcode, for ${name}'s live map: it goes to ${name} through this page's server.`),
       form('Delivery postcode', 'Save', v => { p[l.who === 'dpd' ? 'door' : 'postcode'] = v; l.why = undefined; document.activeElement.blur(); kept(p); })]
-    : help === 'signin' && l.who === 'dpd' ? [say('DPD shows the driver after its own sign-in.'), el('div', { className: 'row' }, web(pagesOf(p).find(([, name]) => /^dpd/i.test(name))?.[0] || 'https://track.dpd.co.uk/', 'Open DPD\'s page'), 'Then press "Refresh".')]
+    : help === 'signin' && l.who === 'dpd' ? AWAY ? [say('DPD shows the driver after its own sign-in, in the browser on the Mac.')] : [say('DPD shows the driver after its own sign-in.'), el('div', { className: 'row' }, web(pagesOf(p).find(([, name]) => /^dpd/i.test(name))?.[0] || 'https://track.dpd.co.uk/', 'Open DPD\'s page'), 'Then press "Refresh".')]
     : help === 'busy' ? [say(`${name} turned the question for the driver away. It is left alone for an hour.`)]
     : ['token', 'robot', 'unread'].includes(help) ? [say(`${name} gave no live position.`)] : [];
   if (kids.length) l.el.append(l.help = el('div', {}, ...kids));
@@ -875,21 +885,27 @@ document.addEventListener('parcels-live', e => { try { const d = JSON.parse(e.de
 document.addEventListener('parcels-shops', rides);
 
 /** "Refresh" on a line asks for that package alone; "Refresh all" for everything under way at once, and the shops for new orders. Nothing on loading or coming back; a newly added package is asked at once; by the clock only what `daily` finds, and at ten o'clock everything (`morning`). */
-const ASKED = 'parcels-asked'; let last; try { last = Number(localStorage.getItem(ASKED)); } catch {} last ||= Math.max(0, ...list.map(p => p.t || 0));
+const ASKED = 'parcels-asked'; let last; try { last = Number(disk.getItem(ASKED)); } catch {} last ||= Math.max(0, ...list.map(p => p.t || 0));
 function refresh(one) {
   if (one && asking(one)) return;
+  if (AWAY && !joined) return say('Not connected to the Mac: nobody is asked.');
+  if (AWAY && theirs) { presses.push(one ? key(one) : ''); return push(); }
+  ask(one);
+}
+function ask(one) {
   running = true;
+  if (AWAY && (one ? [one] : list).some(p => p.shop && !p.feed && !p.share)) say('Orders at shops are not asked: that needs this page open in the browser on the Mac.');
   if (one) {
     if (one.own) one.own.t = 0; if (one.guess) one.guess.t = 0;
     // A number of Amazon's own carrier is found only in the buyer's orders: their list, and those whose number is not known yet.
-    const search = inOrder(one) && script; if (search) feeds();
+    const search = inOrder(one) && script && !AWAY; if (search) feeds();
     queue([one, ...list.filter(q => q === further(one) || search && q.shop === 'amazon' && !q.num && q.a?.stage !== 'delivered')]);
     return arrange();
   }
-  last = Date.now(); try { localStorage.setItem(ASKED, last); } catch {}
-  if (!over) { const held = new Promise(go => { over = go; }); navigator.locks.request(ALL, { mode: 'shared' }, () => held); }
+  last = Date.now(); dirty = true; try { disk.setItem(ASKED, last); } catch {}
+  if (!over && navigator.locks) { const held = new Promise(go => { over = go; }); navigator.locks.request(ALL, { mode: 'shared' }, () => held); }
   for (const p of list) { named.add(p); if (p.own && p.a?.stage !== 'delivered') p.own.t = 0; }
-  if (script) feeds();
+  if (script && !AWAY) feeds();
   queue(list.filter(p => p.a?.stage !== 'delivered' && !p.need)); for (const p of list) if (p.a?.stage === 'delivered') own(p);
   arrange();
 }
@@ -900,7 +916,7 @@ const left = p => post('api/note', { line: p.a.carriers.map((c, i) => c.id || !i
 // ---- the day of delivery: a package under way is asked for by itself, every 60 to 120 minutes, within its hours every 15 to 30 ----
 // Each wait is a new random length, for each package by itself. `turns` holds those asked for in this way, `next` when each one's turn comes: one list for all tabs of this page.
 const NEXT = 'parcels-next', turns = new Set(), some = (least, most) => (least + Math.random() * (most - least)) * MIN;
-const nexts = () => { try { return JSON.parse(localStorage.getItem(NEXT)) || {}; } catch { return {}; } }; let next = nexts();
+const nexts = () => { try { return JSON.parse(disk.getItem(NEXT)) || {}; } catch { return {}; } }; let next = nexts();
 /** Today is the day its company set, or it went out for delivery today. An estimate is no such day. */
 function itsDay(p) {
   const { a } = today(p); if (!a || p.of || p.feed || ['delivered', 'ready_for_pickup'].includes(a.stage) || BACK.includes(state(p)[0])) return false;
@@ -914,14 +930,14 @@ function turn(p, now) {
 }
 /** Looks once a minute whose turn it is; after a sleep of this computer, too. `anew`: just asked, or the page just loaded, which asks nobody: their waits begin now. */
 async function daily(anew = []) {
-  if (!list.some(itsDay) && !Object.keys(next).length) return;
+  if (AWAY || !list.some(itsDay) && !Object.keys(next).length) return;
   const now = Date.now(), up = navigator.onLine, theirs = await navigator.locks.request(NEXT, () => {
     const had = nexts(), its = []; next = {};
     for (const p of list) if (itsDay(p)) {
       const k = key(p), at = had[k], due = at <= now; if (due && up && !anew.includes(p)) its.push(p);
       next[k] = !at || anew.includes(p) || due && up ? Math.round(turn(p, now)) : at;
     }
-    try { localStorage.setItem(NEXT, JSON.stringify(next)); } catch {}
+    try { disk.setItem(NEXT, JSON.stringify(next)); } catch {}
     return new Promise(go => setTimeout(go, 50, its)); // Firefox shows another tab what was stored only once this task has ended: until then the lock stays.
   });
   for (const p of theirs) if (!asking(p)) { turns.add(p); refresh(p); }
@@ -934,9 +950,9 @@ const ALL = 'parcels-all'; let seen = Date.now(), over = null;
 const ten = now => { const t = new Date(now); t.setHours(10, 0, 0, 0); if (t > now) t.setDate(t.getDate() - 1); return +t; };
 /** Looks once a minute; after a sleep of this computer, too. A "Refresh all" that runs just then, or was pressed since, is that day's. */
 async function morning() {
-  const now = Date.now(), at = ten(now); if (at <= seen || !navigator.onLine) return;
+  const now = Date.now(), at = ten(now); if (AWAY || at <= seen || !navigator.onLine) return;
   await navigator.locks.request(ASKED, async () => {
-    const asked = Number(localStorage.getItem(ASKED)) >= at || (await navigator.locks.query()).held.some(l => l.name === ALL);
+    const asked = Number(disk.getItem(ASKED)) >= at || (await navigator.locks.query()).held.some(l => l.name === ALL);
     seen = at; if (asked) return;
     for (const p of list) turns.add(p);
     refresh(); return new Promise(go => setTimeout(go, 50)); // As in `daily`: the other tabs have to see it stored.
@@ -1016,7 +1032,9 @@ function say(text, name, act) {
   clearTimeout(quiet); $('say').replaceChildren(...(text ? [el('span', { textContent: text }), ...(name ? [button(name, act)] : [])] : []));
   if (text) quiet = setTimeout(() => $('say').replaceChildren(), name ? 12000 : 6000);
 }
-const copy = (text, done) => navigator.clipboard.writeText(text).then(() => say(done), () => say('The browser did not allow copying.'));
+/** Safari gives the clipboard to a page without https only by the old command. */
+const copied = text => { if (navigator.clipboard) return navigator.clipboard.writeText(text); const t = el('textarea', { value: text, readOnly: true }); document.body.append(t); t.select(); const done = document.execCommand('copy'); t.remove(); return done ? Promise.resolve() : Promise.reject(); };
+const copy = (text, done) => copied(text).then(() => say(done), () => say('The browser did not allow copying.'));
 /** A device without the script follows Amazon's parcels by the links of "Share tracking": made at this click, not before. */
 function share() {
   const without = script && !share.made ? list.filter(p => p.shop === 'amazon' && !p.feed && !p.share && p.a && !['delivered', 'registered'].includes(p.a.stage)) : [];
@@ -1052,20 +1070,109 @@ function arrive() {
   } catch { say('That link holds no list.'); }
 }
 
+// ---- one list on all devices, where the server keeps it (shared.mjs); without that each browser keeps its own ----
+// The stream of `join` brings the list, then each change. `same` holds for each package the fields, as JSON, on which this page and the server agree: what differs here is sent,
+// what the server sends goes in wherever nothing differs here. '*' is the whole list's: the last "Refresh all", the key, the script's version, what was removed.
+// The page on another device shows what the one on the computer is doing (`theirs`), and its presses go there: only that page's script opens the shops. With no page open there it asks by itself what the server can.
+const UNSENT = 'parcels-unsent', ME = [...crypto.getRandomValues(new Uint32Array(3))].join('-'), same = new Map(), presses = [];
+let shares = AWAY, joined = false, dirty = false, sending = false, bare = false, theirs = null, reported = '', heardAt = 0, wire, whole = {};
+const shot = p => Object.fromEntries(Object.entries(p).filter(([f, v]) => v != null && !LOOSE.includes(f)).map(([f, v]) => [f, JSON.stringify(v)]));
+const wholeList = () => ({ ...Object.fromEntries(Object.entries(whole).filter(([f]) => f[0] !== '-')), link: '*', asked: last || undefined, key: secret, ...(script && !AWAY && { script, live: !!drives }), ...Object.fromEntries([...gone].slice(-500).map(m => ['-' + m, 1])) });
+/** What this page has that the server has not: { package: { field: value, or null } }, null for a package removed here. */
+function differs() {
+  const out = {}, here = new Set();
+  for (const p of [...list, wholeList()]) {
+    const k = key(p), now = shot(p), was = same.get(k) || {}; here.add(k);
+    for (const f of new Set([...Object.keys(now), ...Object.keys(was)])) if (now[f] !== was[f]) (out[k] ??= {})[f] = now[f] === undefined ? null : p[f];
+  }
+  for (const k of same.keys()) if (!here.has(k)) out[k] = null;
+  return Object.keys(out).length ? out : undefined;
+}
+/** The server's word on one package; gives the package when its line changed. A removal there counts before an answer that came here meanwhile; what was removed here stays so. */
+function agree(k, v) {
+  const p = k === '*' ? wholeList() : list.find(q => key(q) === k), was = same.get(k); let changed = false;
+  if (!v) { same.delete(k); if (p && was && k !== '*') { list.splice(list.indexOf(p), 1); rows.get(p)?.li.remove(); rows.delete(p); } return; }
+  const now = shot(v), mine = p && shot(p); same.set(k, now);
+  if (!p) { if (was) return; const q = { ...v }; list.push(q); return q; }
+  for (const f of new Set([...Object.keys(now), ...Object.keys(mine)])) if (mine[f] !== now[f] && (was ? mine[f] === was[f] : now[f] !== undefined)) { changed = true; if (now[f] === undefined) delete p[f]; else p[f] = v[f]; }
+  if (k !== '*') return changed ? p : undefined;
+  whole = p; last = p.asked || 0; secret = p.key; gone = new Set(Object.keys(p).filter(f => f[0] === '-').map(f => f.slice(1))); if (AWAY && typeof p.script === 'string') itIs(p.script, p.live);
+  try { disk.setItem(ASKED, last); if (secret) disk.setItem(KEYAT, secret); disk.setItem('parcels-gone', JSON.stringify([...gone])); } catch {}
+}
+/** What this browser and the server agreed on when the page was closed: its list, but for the fields named in UNSENT. Without UNSENT they never met. */
+function agreed() {
+  let unsent; try { unsent = JSON.parse(disk.getItem(UNSENT)); } catch {} if (!unsent) return;
+  for (const p of [...list, wholeList()]) same.set(key(p), shot(p));
+  for (const [k, fields] of Object.entries(unsent)) if (fields === 1) same.delete(k); else same.set(k, { ...same.get(k), ...Object.fromEntries((fields || []).map(f => [f, '?'])) });
+}
+/** What the page on the computer is doing, for the others: whom it asks, and the drivers on the road, which stand in no store. */
+const doing = () => JSON.stringify({ script: typeof script === 'string' ? script : undefined, asks: Object.fromEntries(list.filter(p => p.busy || p.reading || p.going).map(p => [key(p), { busy: p.busy, reading: p.reading, going: p.going }])), rides: Object.fromEntries([...live].map(([k, { d, why, on, busy }]) => [k, { d, why, on, busy }])) });
+/** Sends what differs, the presses, and from the computer what it is doing: one message at a time. */
+function push() {
+  if (!shares) return;
+  let items = dirty || bare ? differs() : undefined;
+  if (dirty && (joined || same.size)) try { disk.setItem(UNSENT, JSON.stringify(Object.fromEntries(Object.entries(items || {}).map(([k, v]) => [k, v && (same.has(k) ? Object.keys(v) : 1)])))); } catch {}
+  if (!joined || sending) return;
+  if (bare) items ??= {}; bare = dirty = false;
+  const now = AWAY ? '' : doing(), press = presses.splice(0), mine = wire; if (!items && !press.length && now === reported) return;
+  sending = true; reported = now;
+  // Its own changes come back by the stream: then both agree, and the next message goes.
+  post('api/list', { id: ME, items, now: now ? JSON.parse(now) : undefined, press }).then(r => r.ok ? r.json() : Promise.reject()).then(({ helped }) => {
+    if (mine !== wire) return;
+    if (press.length && !helped) { theirs = null; for (const k of press) pressed(k, ask); }
+    if (!items) { sending = false; push(); }
+  }).catch(() => { if (mine === wire) wire.abort(); if (press.length) say('Not connected to the Mac: nobody is asked.'); });
+}
+function pressed(k, how = refresh) { const p = k ? list.find(q => key(q) === k) : undefined; if (p || !k) how(p); }
+function given({ all, items, by, now, press }) {
+  const changed = new Set(), take = some => { for (const k in some) changed.add(agree(k, some[k])); };
+  if (all !== undefined) {
+    joined = true; bare = !all; reported = ''; if (bare) same.clear(); else for (const k of [...same.keys()]) if (!(k in all)) agree(k);
+    take(all); if (!AWAY) $('share').hidden = false;
+  }
+  take(items); if (by === ME) sending = false;
+  if (now !== undefined) { theirs = now; for (const p of list) if (!p.of && (brings(p) || live.has(key(p)))) changed.add(p); }
+  if (AWAY && !running) for (const p of list) { const its = theirs?.asks[key(p)] || {}; if (p.busy !== its.busy || p.reading !== its.reading || p.going !== its.going) { p.busy = its.busy; p.reading = its.reading; p.going = its.going; changed.add(p); } }
+  if (all || items) store(); changed.delete(undefined); for (const p of changed) if (list.includes(p)) draw(p); rides(); arrange();
+  for (const k of press || []) pressed(k);
+  if (all !== undefined || by === ME) { dirty = true; push(); }
+}
+async function join() {
+  const mine = wire = new AbortController();
+  try {
+    const r = await fetch('api/list?id=' + ME, { signal: mine.signal }); if (r.status === 204) { shares = false; return; } if (!r.ok) throw 0;
+    shares = true; heardAt = Date.now();
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let rest = '', part; !(part = await reader.read()).done;) { heardAt = Date.now(); const lines = (rest + part.value).split('\n'); rest = lines.pop(); for (const l of lines) if (l) given(JSON.parse(l)); }
+  } catch {}
+  joined = sending = false; theirs = null; if (AWAY && !running) for (const p of list) if (p.busy || p.reading || p.going) { p.busy = p.reading = p.going = undefined; draw(p); }
+  arrange(); setTimeout(join, 2000);
+}
+// The server says something every 10 seconds: silence means that its computer sleeps or is on another network.
+if (AWAY) setInterval(() => { if (joined && Date.now() - heardAt > 25000) wire.abort(); }, 5000);
+/** The link for another device, as a code for its camera. */
+async function invite() {
+  const was = $('invite'); if (was) return was.remove();
+  const { url, rows: dots } = await fetch('api/link').then(r => r.json()), n = dots.length, path = dots.map((row, y) => [...row].map((on, x) => on === '1' ? `M${x} ${y}h1v1h-1z` : '').join('')).join('');
+  $('bar').after(el('div', { id: 'invite' }, el('img', { alt: 'The link as a QR code', src: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${n + 8} ${n + 8}" shape-rendering="crispEdges"><path fill="#fff" d="M-4-4h${n + 8}v${n + 8}h-${n + 8}z"/><path d="${path}"/></svg>`) }),
+    el('p', { textContent: 'Point the iPhone\'s camera at the code and tap the link: this list opens there, on the same network as this Mac. Whoever has the link and is on that network can see and change the list.' }), button('Copy the link', () => copy(url, 'Link copied.')), button('Close', () => $('invite').remove())));
+}
+
 $('add').onsubmit = e => { e.preventDefault(); read(); };
 $('field').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); read(); } };
 $('field').onpaste = e => { if (!$('field').value) setTimeout(read); };
 $('all').onclick = () => refresh();
-$('share').onclick = share;
+$('share').onclick = () => shares ? invite() : share();
 // Back from the script's install page the page loads itself anew and has the new script; a run goes to its end first. For ten minutes, since the install page opens by way of a second tab. Loading asks nothing.
 const INSTALL = 'parcels-install';
 document.addEventListener('click', e => { if (e.target.closest?.('a[href="/shops.user.js"]')) try { sessionStorage.setItem(INSTALL, Date.now()); } catch {} });
-document.addEventListener('visibilitychange', () => { try { back = !document.hidden && !upToDate && Date.now() - sessionStorage.getItem(INSTALL) < 10 * MIN; } catch {} renew(); if (!document.hidden) newer(); });
+document.addEventListener('visibilitychange', () => { try { back = !document.hidden && !upToDate && Date.now() - sessionStorage.getItem(INSTALL) < 10 * MIN; } catch {} renew(); if (!document.hidden) { if (shares && Date.now() - heardAt > 15000) wire?.abort(); newer(); } });
 addEventListener('hashchange', arrive);
-addEventListener('storage', e => { if (e.key === ASKED) { last = Number(e.newValue) || last; arrange(); } if (e.key === KEY && !list.some(p => p.busy || p.reading)) { for (const r of rows.values()) r.li.remove(); rows.clear(); list = load().map(mended); list.forEach(draw); } });
+addEventListener('storage', e => { if (e.key === ASKED) { last = Number(e.newValue) || last; arrange(); } if (e.key === KEY && !shares && !list.some(p => p.busy || p.reading)) { for (const r of rows.values()) r.li.remove(); rows.clear(); list = load().map(mended); list.forEach(draw); } });
 setInterval(() => { for (const p of list) if (!p.busy) draw(p); rides(); morning().then(() => daily()); newer(); }, MIN); // How long ago a thing was, ten o'clock, and whose turn it is on its day of delivery.
 list.forEach(mended); list.forEach(draw); place(); keeps(); arrive(); tell('parcels-page'); daily(list.filter(p => next[key(p)] <= Date.now()));
-if (location.hostname === 'localhost') $('share').hidden = true; // No other device reaches this address.
-setTimeout(() => { settled = true; newer(); offer(list.find(inOrder)); if (!reads) for (const p of list) if (wants(p).length) draw(p); }, 1500);
+if (AWAY || location.hostname === 'localhost') $('share').hidden = true; // No other device reaches this address; where the server keeps the list, join() shows the button.
+if (AWAY) join(); else agreed();
+setTimeout(() => { settled = true; if (!AWAY) join(); newer(); offer(list.find(inOrder)); if (!reads) for (const p of list) if (wants(p).length) draw(p); }, 1500);
 </script>
 </html>
