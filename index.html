@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-9I4D0fmOOHgbhGDa5Lor0BX5HoZO2Qd2DH/F9HvD1WI='; style-src 'sha256-SZiHFcfH8e16TZnH3dHx+m2jdFffxkTHpa6/IlgLZEc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-MD/ofyc8lT/UPddBOGcyGHRtfsVVaBn8kVECAtO+8Y4='; style-src 'sha256-FlGYWzDldcnhpb2k15spxDuZzN/qP6siDJ3B32shXsQ='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="00aa1270be51">
+<meta name="version" content="d9d50fab497a">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -83,9 +83,10 @@ a:not(.out) { color: var(--move); }
 }
 @media (max-width: 40rem) {
   body { padding-inline: .5rem; }
-  summary { grid-template: "state sign ago again" "name carrier refreshed again" "news due due again" / 1fr auto auto auto; padding-inline: .5rem; column-gap: .75rem; }
+  /* A state, a name, a company and a day stand whole, on two lines where one is too short. */
+  summary { grid-template: "state ago again" "name refreshed again" "carrier sign again" "due due again" "news news again" / 1fr auto auto; padding-inline: .5rem; column-gap: .75rem; }
+  .state, .name, .carrier, .due { white-space: normal; overflow-wrap: anywhere; } summary .due, summary .news, summary:not(:has(.due:not(.soft, :empty))) .news { grid-column: due / ago; text-align: left; } .sign { text-align: right; }
   .again { width: 2.75rem; padding: 0; font-size: 0; } .again::before { content: '↻'; font-size: 1.25rem; }
-  .carrier { text-align: right; justify-self: end; max-width: 45vw; }
   h2, .panel, .ride { padding-inline: .5rem; }
   #count { flex-basis: 100%; }
   .panel input, .panel .number { flex: 1 1 10rem; }
@@ -1008,7 +1009,7 @@ function add(items, name, silent) {
 async function read() {
   const text = $('field').value;
   if (!text.trim()) return;
-  $('field').value = ''; $('field').focus();
+  $('field').value = ''; if (AWAY) $('field').blur(); else $('field').focus();
   if (isKey(text)) return takeKey(text);
   try {
     const { items, rest, orders } = shopItems(text), response = /\w/.test(rest) ? await post('api/find', { text: rest }) : null;
@@ -1026,7 +1027,7 @@ async function swap(p, number) {
   drop(p); add(parcels, p.name);
 }
 function remove(p) {
-  const more = further(p); if (more) drop(more); const at = list.indexOf(p); if (p.shop) forget(p); list.splice(at, 1); rows.get(p).li.remove(); rows.get(p).details.open = false; save(); arrange(); $('field').focus({ preventScroll: true });
+  const more = further(p); if (more) drop(more); const at = list.indexOf(p); if (p.shop) forget(p); list.splice(at, 1); rows.get(p).li.remove(); rows.get(p).details.open = false; save(); arrange(); if (!AWAY) $('field').focus({ preventScroll: true }); // There it would bring up the keyboard.
   say(`${title(p)} removed.`, 'Undo', () => { if (p.shop) forget(p, true); list.splice(at, 0, p); p.busy = false; save(); draw(p); rows.get(p).summary.focus(); say(''); });
 }
 let quiet;
@@ -1176,7 +1177,7 @@ addEventListener('storage', e => { if (e.key === ASKED) { last = Number(e.newVal
 setInterval(() => { for (const p of list) if (!p.busy) draw(p); rides(); morning().then(() => daily()); newer(); }, MIN); // How long ago a thing was, ten o'clock, and whose turn it is on its day of delivery.
 list.forEach(mended); list.forEach(draw); place(); keeps(); arrive(); tell('parcels-page'); daily(list.filter(p => next[key(p)] <= Date.now()));
 if (AWAY || location.hostname === 'localhost') $('share').hidden = true; // No other device reaches this address; where the server keeps the list, join() shows the button.
-if (AWAY) join(); else agreed();
+if (AWAY) { $('field').blur(); join(); } else agreed();
 setTimeout(() => { settled = true; if (!AWAY) join(); newer(); offer(list.find(inOrder)); if (!reads) for (const p of list) if (wants(p).length) draw(p); }, 1500);
 </script>
 </html>

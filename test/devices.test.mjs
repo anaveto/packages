@@ -15,13 +15,15 @@ const answer = (stage, text, more) => ({ v: 3, stage, scans: [scan(text, 1, stag
 const stored = (n, stage, text, more) => ({ n, added: Date.now() - 2 * DAY, t: Date.now() - 36e5, a: answer(stage, text, more) });
 const EVERY = [stored('T001', 'registered', 'Order received'), stored('T002', 'in_transit', 'At the depot', { due: new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10) }), stored('T003', 'customs', 'Held for clearance'), stored('T004', 'out_for_delivery', 'With the driver'),
   stored('T005', 'ready_for_pickup', 'At the shop'), stored('T006', 'failed_attempt', 'Nobody was in'), stored('T007', 'exception', 'Parcel damaged'), stored('T008', 'returned', 'Returned to sender'), stored('T009', 'delivered', 'Delivered'),
-  { ...stored('T010', 'in_transit', 'At the depot'), name: 'Side table', f: { why: 'offline' } }, { n: 'T011', added: Date.now(), need: 'postcode', label: 'Delivery postcode' }, { n: 'T012', added: Date.now(), f: { why: 'unknown' } }, { n: 'T013', added: Date.now() }];
+  { ...stored('T010', 'in_transit', 'At the depot'), name: 'Side table', f: { why: 'offline' } }, { n: 'T011', added: Date.now(), need: 'postcode', label: 'Delivery postcode' }, { n: 'T012', added: Date.now(), f: { why: 'unknown' } }, { n: 'T013', added: Date.now() },
+  { ...stored('T014', 'ready_for_pickup', 'At the shop', { carriers: [{ name: 'AliExpress' }, { name: 'YunExpress' }, { name: 'Evri' }] }), name: 'A name of more words than a line of the iPhone can hold' }, stored('T015', 'in_transit', 'At the depot', { due: new Date(Date.now() + DAY).toISOString(), dueFrom: new Date(Date.now() + DAY - 2 * 36e5).toISOString() })];
 const AMAZON = 'https://www.amazon.co.uk', ORDER = '203-0000000-0000001', LINK = `${AMAZON}/progress-tracker/package?itemId=abc&orderId=${ORDER}`;
 
 /** A page with what it asked. `world` answers for the companies, `shop` for the script; without `shop` no script is there. */
 async function page(s, { on = 'mac', saved, world = () => answer('in_transit', 'At the depot'), shop, context } = {}) {
   const ctx = context ?? await (on === 'mac' ? mac.newContext({ viewport: { width: 1280, height: 844 } }) : phone.newContext({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true })), p = await ctx.newPage(), w = { p, ctx, asked: [], errors: [], sent: 0 };
-  p.setDefaultTimeout(15000); p.on('pageerror', e => w.errors.push(String(e))); p.on('request', q => { if (q.method() === 'POST' && q.url().endsWith('/api/list')) w.sent++; });
+  p.setDefaultTimeout(60_000); // A full Mac takes ten times as long for the same: 3 s and 30 s, 1 January 2027.
+  p.on('pageerror', e => w.errors.push(String(e))); p.on('request', q => { if (q.method() === 'POST' && q.url().endsWith('/api/list')) w.sent++; });
   await p.route('**/api/track', async route => { const { parcels } = route.request().postDataJSON(); const all = await Promise.all(parcels.map(async (q, i) => { w.asked.push(q.number); return JSON.stringify({ i, ...await world(q) }); })); await route.fulfill({ body: all.join('\n') + '\n' }).catch(() => {}); });
   await p.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   // Safari gives a page without https none of these.
@@ -44,12 +46,14 @@ async function page(s, { on = 'mac', saved, world = () => answer('in_transit', '
 }
 const alike = async (a, b) => { let x, y; await until(async () => { x = await a.lines(); y = await b.lines(); return JSON.stringify(x) === JSON.stringify(y); }, () => `the same lines:\n${x.join('\n')}\n--- and\n${y.join('\n')}`); return x; };
 
-describe('the page on the computer and on the iPhone', { concurrency: 3, timeout: 180_000 }, () => {
+describe('the page on the computer and on the iPhone', { concurrency: 3, timeout: 240_000 }, () => {
   for (const [name, saved] of [['no package', []], ['one', EVERY.slice(1, 2)], ['each state', EVERY], ['194', Array.from({ length: 194 }, (_, i) => ({ ...stored(`N${1000 + i}`, ['in_transit', 'delivered', 'customs'][i % 3], `Scan ${i}`), name: i % 5 ? undefined : `Thing ${i}` }))]])
     test(`the iPhone shows what the computer's browser has kept until now: ${name}`, async t => {
       const s = await serve(t), m = await page(s, { saved }), i = await page(s, { on: 'phone' }); assert.equal((await alike(m, i)).length, saved.length);
       if (saved.length) assert.equal(await i.count(), await m.count()); assert.deepEqual([m.asked, i.asked], [[], []], 'opening asks nobody');
       assert.ok(await i.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing stands out at the side'); assert.equal(await i.p.evaluate(() => localStorage.length), 0, 'the iPhone keeps none of it');
+      const cut = await i.p.evaluate(() => [...document.querySelectorAll('summary :is(.state, .name, .carrier, .due, .sign, .ago, .refreshed)')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2).map(e => `${e.className}: ${e.textContent}`)); assert.deepEqual(cut, [], 'no word is cut on the iPhone');
+      assert.equal(await i.p.evaluate(() => document.activeElement.id), '', 'the keyboard stays down'); if (process.env.SHOTS) await i.p.screenshot({ path: `${process.env.SHOTS}/iphone-${saved.length}.png`, fullPage: saved.length < 20 });
       await m.end(); await i.end();
     });
   test('once both hold the same list nothing more is sent, also for a package that a second company brings under its own number', async t => {
@@ -69,7 +73,7 @@ describe('the page on the computer and on the iPhone', { concurrency: 3, timeout
     for (const [here, there, n] of [[i, m, '15500000000001'], [m, i, '15500000000002']]) {
       await here.add(n); await there.row(n).waitFor(); await until(async () => /At the depot/.test(await there.row(n).innerText()), 'the answer there');
       await here.rename(n, `Name ${n}`); await there.row(`Name ${n}`).waitFor(); await alike(m, i);
-      await here.remove(`Name ${n}`); await until(async () => !await there.row(`Name ${n}`).count(), 'gone there'); await here.p.getByRole('button', { name: 'Undo' }).click(); await there.row(`Name ${n}`).waitFor(); await alike(m, i);
+      await here.remove(`Name ${n}`); await until(async () => !await there.row(`Name ${n}`).count(), 'gone there'); if (here === i) assert.notEqual(await i.p.evaluate(() => document.activeElement.id), 'field', 'the keyboard stays down'); await here.p.getByRole('button', { name: 'Undo' }).click(); await there.row(`Name ${n}`).waitFor(); await alike(m, i);
     }
     assert.deepEqual(i.asked, [], 'the computer\'s page asks for both'); assert.equal(Object.keys(s.list()).length, 6); await m.end(); await i.end();
   });
