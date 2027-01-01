@@ -20,8 +20,8 @@ const AMAZON = 'https://www.amazon.co.uk', ORDER = '203-0000000-0000001', LINK =
 
 /** A page with what it asked. `world` answers for the companies, `shop` for the script; without `shop` no script is there. */
 async function page(s, { on = 'mac', saved, world = () => answer('in_transit', 'At the depot'), shop, context } = {}) {
-  const ctx = context ?? await (on === 'mac' ? mac.newContext({ viewport: { width: 1280, height: 844 } }) : phone.newContext({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true })), p = await ctx.newPage(), w = { p, ctx, asked: [], errors: [] };
-  p.setDefaultTimeout(15000); p.on('pageerror', e => w.errors.push(String(e)));
+  const ctx = context ?? await (on === 'mac' ? mac.newContext({ viewport: { width: 1280, height: 844 } }) : phone.newContext({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true })), p = await ctx.newPage(), w = { p, ctx, asked: [], errors: [], sent: 0 };
+  p.setDefaultTimeout(15000); p.on('pageerror', e => w.errors.push(String(e))); p.on('request', q => { if (q.method() === 'POST' && q.url().endsWith('/api/list')) w.sent++; });
   await p.route('**/api/track', async route => { const { parcels } = route.request().postDataJSON(); const all = await Promise.all(parcels.map(async (q, i) => { w.asked.push(q.number); return JSON.stringify({ i, ...await world(q) }); })); await route.fulfill({ body: all.join('\n') + '\n' }).catch(() => {}); });
   await p.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   // Safari gives a page without https none of these.
@@ -38,7 +38,7 @@ async function page(s, { on = 'mac', saved, world = () => answer('in_transit', '
   w.add = text => p.evaluate(t => { document.getElementById('field').value = t; document.getElementById('add').requestSubmit(); }, text);
   w.rename = async (line, name) => { await w.row(line).locator('.name').click(); const field = p.getByLabel('Your name for this package'); await field.fill(name); await field.blur(); await w.row(name).locator('.name').click(); };
   w.remove = async line => { await w.row(line).locator('.name').click(); await p.getByRole('button', { name: 'Remove', exact: true }).click(); };
-  w.end = async () => { assert.deepEqual(w.errors, []); await ctx.close(); };
+  w.end = async () => { assert.deepEqual(w.errors, []); assert.ok(w.sent < 80, `${on} sent ${w.sent} messages: the devices answer each other without end`); if (process.env.TALK) console.log(on, w.sent, 'messages'); await ctx.close(); };
   if (!saved || on === 'phone') await w.joined().catch(async e => { throw Error(`${on} did not join: ${w.errors} ${s.log} ${e.message}`); }); else await w.joined();
   return w;
 }
@@ -58,6 +58,11 @@ describe('the page on the computer and on the iPhone', { concurrency: 3, timeout
     for (const w of [m, i]) w.p.on('request', r => { if (r.method() === 'POST') sent.push(`${w === m ? 'Mac' : 'iPhone'} ${r.postData().slice(0, 200)}`); });
     for (const w of [m, i, m]) { await w.p.evaluate(() => { for (const p of list) draw(p); save(); }); await w.joined(); } await sleep(500); // fixed wait: what would still be sent comes meanwhile
     assert.deepEqual(sent, []); assert.match((await i.lines()).join('\n'), /YT0000000000000001 \| YunExpress → Evri/); await m.end(); await i.end();
+  });
+  test('the second company\'s number pasted by itself, too: both entries stay apart, and the devices come to rest', async t => {
+    const yun = stored('YT0000000000000001', 'in_transit', 'International flight has departed'), its = stored('H0000000000001', 'out_for_delivery', 'With the driver'), s = await serve(t);
+    const m = await page(s, { saved: [yun, { ...its, of: yun.n }, { ...stored(its.n, 'in_transit', 'At the depot'), name: 'Pasted by itself' }] }), i = await page(s, { on: 'phone' }); await alike(m, i);
+    const all = w => w.p.evaluate(() => list.map(p => [p.n, p.of, p.name, p.a.stage].map(v => v ?? '-').join()).sort()); assert.equal((await all(i)).length, 3); assert.deepEqual(await all(i), await all(m)); await m.end(); await i.end();
   });
   test('added, named, removed and brought back on one device, it is so on the other', async t => {
     const s = await serve(t), m = await page(s, { saved: EVERY.slice(0, 3) }), i = await page(s, { on: 'phone' });

@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-QgAS1TaU9EOl54IuZdoyxvLP3R/lijKqGu2mhTIruzE='; style-src 'sha256-SZiHFcfH8e16TZnH3dHx+m2jdFffxkTHpa6/IlgLZEc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-9I4D0fmOOHgbhGDa5Lor0BX5HoZO2Qd2DH/F9HvD1WI='; style-src 'sha256-SZiHFcfH8e16TZnH3dHx+m2jdFffxkTHpa6/IlgLZEc='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="3095192981b2">
+<meta name="version" content="00aa1270be51">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -891,7 +891,7 @@ const ASKED = 'parcels-asked'; let last; try { last = Number(disk.getItem(ASKED)
 function refresh(one) {
   if (one && asking(one)) return;
   if (AWAY && !joined) return say('Not connected to the Mac: nobody is asked.');
-  if (AWAY && theirs) { presses.push(one ? key(one) : ''); return push(); }
+  if (AWAY && theirs) { presses.push(one ? nameOf(one) : ''); return push(); }
   ask(one);
 }
 function ask(one) {
@@ -1078,13 +1078,15 @@ function arrive() {
 // The page on another device shows what the one on the computer is doing (`theirs`), and its presses go there: only that page's script opens the shops. With no page open there it asks by itself what the server can.
 const UNSENT = 'parcels-unsent', ME = [...crypto.getRandomValues(new Uint32Array(3))].join('-'), same = new Map(), presses = [];
 let shares = AWAY, joined = false, dirty = false, sending = false, bare = false, theirs = null, reported = '', heardAt = 0, wire, whole = {};
+/** A package's name between the devices. The number of a second company can stand in a line of its own, too. */
+const nameOf = p => p.of ? `${p.of} > ${key(p)}` : key(p), byName = k => list.find(p => nameOf(p) === k);
 const shot = p => Object.fromEntries(Object.entries(p).filter(([f, v]) => v != null && !LOOSE.includes(f)).map(([f, v]) => [f, JSON.stringify(v)]));
 const wholeList = () => ({ ...Object.fromEntries(Object.entries(whole).filter(([f]) => f[0] !== '-')), link: '*', asked: last || undefined, key: secret, ...(script && !AWAY && { script, live: !!drives }), ...Object.fromEntries([...gone].slice(-500).map(m => ['-' + m, 1])) });
 /** What this page has that the server has not: { package: { field: value, or null } }, null for a package removed here. */
 function differs() {
   const out = {}, here = new Set();
   for (const p of [...list, wholeList()]) {
-    const k = key(p), now = shot(p), was = same.get(k) || {}; here.add(k);
+    const k = nameOf(p), now = shot(p), was = same.get(k) || {}; if (here.has(k)) continue; here.add(k);
     for (const f of new Set([...Object.keys(now), ...Object.keys(was)])) if (now[f] !== was[f]) (out[k] ??= {})[f] = now[f] === undefined ? null : p[f];
   }
   for (const k of same.keys()) if (!here.has(k)) out[k] = null;
@@ -1092,7 +1094,7 @@ function differs() {
 }
 /** The server's word on one package; gives the package when its line changed. A removal there counts before an answer that came here meanwhile; what was removed here stays so. */
 function agree(k, v) {
-  const p = k === '*' ? wholeList() : list.find(q => key(q) === k), was = same.get(k); let changed = false;
+  const p = k === '*' ? wholeList() : byName(k), was = same.get(k); let changed = false;
   if (!v) { same.delete(k); if (p && was && k !== '*') { list.splice(list.indexOf(p), 1); rows.get(p)?.li.remove(); rows.delete(p); } return; }
   const now = shot(v), mine = p && shot(p); same.set(k, now);
   if (!p) { if (was) return; const q = { ...v }; list.push(q); return q; }
@@ -1104,11 +1106,11 @@ function agree(k, v) {
 /** What this browser and the server agreed on when the page was closed: its list, but for the fields named in UNSENT. Without UNSENT they never met. */
 function agreed() {
   let unsent; try { unsent = JSON.parse(disk.getItem(UNSENT)); } catch {} if (!unsent) return;
-  for (const p of [...list, wholeList()]) same.set(key(p), shot(p));
+  for (const p of [...list, wholeList()]) same.set(nameOf(p), shot(p));
   for (const [k, fields] of Object.entries(unsent)) if (fields === 1) same.delete(k); else same.set(k, { ...same.get(k), ...Object.fromEntries((fields || []).map(f => [f, '?'])) });
 }
 /** What the page on the computer is doing, for the others: whom it asks, and the drivers on the road, which stand in no store. */
-const doing = () => JSON.stringify({ script: typeof script === 'string' ? script : undefined, asks: Object.fromEntries(list.filter(p => p.busy || p.reading || p.going).map(p => [key(p), { busy: p.busy, reading: p.reading, going: p.going }])), rides: Object.fromEntries([...live].map(([k, { d, why, on, busy }]) => [k, { d, why, on, busy }])) });
+const doing = () => JSON.stringify({ script: typeof script === 'string' ? script : undefined, asks: Object.fromEntries(list.filter(p => p.busy || p.reading || p.going).map(p => [nameOf(p), { busy: p.busy, reading: p.reading, going: p.going }])), rides: Object.fromEntries([...live].map(([k, { d, why, on, busy }]) => [k, { d, why, on, busy }])) });
 /** Sends what differs, the presses, and from the computer what it is doing: one message at a time. */
 function push() {
   if (!shares) return;
@@ -1125,7 +1127,7 @@ function push() {
     if (!items) { sending = false; push(); }
   }).catch(() => { if (mine === wire) wire.abort(); if (press.length) say('Not connected to the Mac: nobody is asked.'); });
 }
-function pressed(k, how = refresh) { const p = k ? list.find(q => key(q) === k) : undefined; if (p || !k) how(p); }
+function pressed(k, how = refresh) { const p = k ? byName(k) : undefined; if (p || !k) how(p); }
 function given({ all, items, by, now, press }) {
   const changed = new Set(), take = some => { for (const k in some) changed.add(agree(k, some[k])); };
   if (all !== undefined) {
@@ -1134,7 +1136,7 @@ function given({ all, items, by, now, press }) {
   }
   take(items); if (by === ME) sending = false;
   if (now !== undefined) { theirs = now; for (const p of list) if (!p.of && (brings(p) || live.has(key(p)))) changed.add(p); }
-  if (AWAY && !running) for (const p of list) { const its = theirs?.asks[key(p)] || {}; if (p.busy !== its.busy || p.reading !== its.reading || p.going !== its.going) { p.busy = its.busy; p.reading = its.reading; p.going = its.going; changed.add(p); } }
+  if (AWAY && !running) for (const p of list) { const its = theirs?.asks[nameOf(p)] || {}; if (p.busy !== its.busy || p.reading !== its.reading || p.going !== its.going) { p.busy = its.busy; p.reading = its.reading; p.going = its.going; changed.add(p); } }
   if (all || items) store(); changed.delete(undefined); for (const p of changed) if (list.includes(p)) draw(p); rides(); arrange();
   for (const k of press || []) pressed(k);
   if (all !== undefined || by === ME) { dirty = true; push(); }
