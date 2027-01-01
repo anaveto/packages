@@ -28,7 +28,7 @@ async function page(s, { on = 'mac', saved, world = () => answer('in_transit', '
   if (on === 'phone') await p.addInitScript(() => { for (const k of ['locks', 'clipboard', 'share']) Object.defineProperty(Navigator.prototype, k, { get: () => undefined, configurable: true }); Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true }); });
   if (shop) {
     await p.exposeFunction('shopSays', async d => { w.asked.push(d.url); return { id: d.id, ...await shop(d) }; });
-    await p.addInitScript(() => { const say = (name, d) => document.dispatchEvent(new CustomEvent(name, { detail: JSON.stringify(d) })); document.addEventListener('parcels-page', () => say('parcels-shops', { version: '1.11.1', live: true })); document.addEventListener('parcels-ask', async e => say('parcels-answer', await shopSays(JSON.parse(e.detail)))); document.addEventListener('parcels-live-ask', async e => say('parcels-live', await shopSays({ ...JSON.parse(e.detail), driver: true }))); });
+    await p.addInitScript(() => { const say = (name, d) => document.dispatchEvent(new CustomEvent(name, { detail: JSON.stringify(d) })); document.addEventListener('parcels-page', () => say('parcels-shops', { version: '1.11.1', live: true })); document.addEventListener('parcels-ask', async e => say('parcels-answer', await shopSays(JSON.parse(e.detail)))); document.addEventListener('parcels-read', e => say('parcels-told', { id: JSON.parse(e.detail).id, error: 'unknown' })); document.addEventListener('parcels-live-ask', async e => say('parcels-live', await shopSays({ ...JSON.parse(e.detail), driver: true }))); });
   }
   if (saved) { await ctx.addInitScript(t => { if (!localStorage.getItem('parcels')) localStorage.setItem('parcels', t); }, JSON.stringify(saved)); }
   await p.goto(on === 'mac' ? s.home : s.away);
@@ -44,67 +44,68 @@ async function page(s, { on = 'mac', saved, world = () => answer('in_transit', '
 }
 const alike = async (a, b) => { let x, y; await until(async () => { x = await a.lines(); y = await b.lines(); return JSON.stringify(x) === JSON.stringify(y); }, () => `the same lines:\n${x.join('\n')}\n--- and\n${y.join('\n')}`); return x; };
 
-describe('the page on the computer and on the iPhone', { concurrency: 3 }, () => {
+describe('the page on the computer and on the iPhone', { concurrency: 3, timeout: 180_000 }, () => {
   for (const [name, saved] of [['no package', []], ['one', EVERY.slice(1, 2)], ['each state', EVERY], ['194', Array.from({ length: 194 }, (_, i) => ({ ...stored(`N${1000 + i}`, ['in_transit', 'delivered', 'customs'][i % 3], `Scan ${i}`), name: i % 5 ? undefined : `Thing ${i}` }))]])
-    test(`the iPhone shows what the computer's browser has kept until now: ${name}`, async () => {
-      const s = await serve(), m = await page(s, { saved }), i = await page(s, { on: 'phone' }); assert.equal((await alike(m, i)).length, saved.length);
+    test(`the iPhone shows what the computer's browser has kept until now: ${name}`, async t => {
+      const s = await serve(t), m = await page(s, { saved }), i = await page(s, { on: 'phone' }); assert.equal((await alike(m, i)).length, saved.length);
       if (saved.length) assert.equal(await i.count(), await m.count()); assert.deepEqual([m.asked, i.asked], [[], []], 'opening asks nobody');
       assert.ok(await i.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing stands out at the side'); assert.equal(await i.p.evaluate(() => localStorage.length), 0, 'the iPhone keeps none of it');
-      await m.end(); await i.end(); await s.end();
+      await m.end(); await i.end();
     });
-  test('once both hold the same list nothing more is sent, also for a package that a second company brings under its own number', async () => {
+  test('once both hold the same list nothing more is sent, also for a package that a second company brings under its own number', async t => {
     const yun = stored('YT0000000000000001', 'in_transit', 'International flight has departed'); yun.a.carriers = [{ id: 'yunexpress', name: 'YunExpress' }]; yun.a.scans[0].by = 'YunExpress';
-    const s = await serve(), m = await page(s, { saved: [yun, { ...stored('H0000000000001', 'out_for_delivery', 'With the driver'), of: yun.n }, ...EVERY] }), i = await page(s, { on: 'phone' }), sent = []; await alike(m, i); await i.joined(); await m.joined();
+    const s = await serve(t), m = await page(s, { saved: [yun, { ...stored('H0000000000001', 'out_for_delivery', 'With the driver'), of: yun.n }, ...EVERY] }), i = await page(s, { on: 'phone' }), sent = []; await alike(m, i); await i.joined(); await m.joined();
     for (const w of [m, i]) w.p.on('request', r => { if (r.method() === 'POST') sent.push(`${w === m ? 'Mac' : 'iPhone'} ${r.postData().slice(0, 200)}`); });
     for (const w of [m, i, m]) { await w.p.evaluate(() => { for (const p of list) draw(p); save(); }); await w.joined(); } await sleep(500); // fixed wait: what would still be sent comes meanwhile
-    assert.deepEqual(sent, []); assert.match((await i.lines()).join('\n'), /YT0000000000000001 \| YunExpress → Evri/); await m.end(); await i.end(); await s.end();
+    assert.deepEqual(sent, []); assert.match((await i.lines()).join('\n'), /YT0000000000000001 \| YunExpress → Evri/); await m.end(); await i.end();
   });
-  test('added, named, removed and brought back on one device, it is so on the other', async () => {
-    const s = await serve(), m = await page(s, { saved: EVERY.slice(0, 3) }), i = await page(s, { on: 'phone' });
+  test('added, named, removed and brought back on one device, it is so on the other', async t => {
+    const s = await serve(t), m = await page(s, { saved: EVERY.slice(0, 3) }), i = await page(s, { on: 'phone' });
     for (const [here, there, n] of [[i, m, '15500000000001'], [m, i, '15500000000002']]) {
       await here.add(n); await there.row(n).waitFor(); await until(async () => /At the depot/.test(await there.row(n).innerText()), 'the answer there');
       await here.rename(n, `Name ${n}`); await there.row(`Name ${n}`).waitFor(); await alike(m, i);
       await here.remove(`Name ${n}`); await until(async () => !await there.row(`Name ${n}`).count(), 'gone there'); await here.p.getByRole('button', { name: 'Undo' }).click(); await there.row(`Name ${n}`).waitFor(); await alike(m, i);
     }
-    assert.deepEqual(i.asked, [], 'the computer\'s page asks for both'); assert.equal(Object.keys(s.list()).length, 6); await m.end(); await i.end(); await s.end();
+    assert.deepEqual(i.asked, [], 'the computer\'s page asks for both'); assert.equal(Object.keys(s.list()).length, 6); await m.end(); await i.end();
   });
-  test('"Refresh all" and "Refresh" on the iPhone: the computer\'s page asks, its script the shops, and the iPhone shows it', async () => {
-    let free; const held = new Promise(go => { free = go; }), s = await serve(), world = async q => { await held; return answer('in_transit', `Scanned anew ${q.number}`); };
+  test('"Refresh all" and "Refresh" on the iPhone: the computer\'s page asks, its script the shops, and the iPhone shows it', async t => {
+    let free; const held = new Promise(go => { free = go; }), s = await serve(t), world = async q => { await held; return answer('in_transit', `Scanned anew ${q.number}`); };
     const shop = d => /your-orders/.test(d.url) ? { parcels: [] } : { order: ORDER, shipment: 'x', item: 'Kettle', stage: 'in_transit', scans: [{ time: new Date().toISOString(), text: 'Left the warehouse' }], due: '' };
     const m = await page(s, { saved: [...EVERY.slice(1, 3), { link: LINK, shop: 'amazon', added: Date.now() }], world, shop }), i = await page(s, { on: 'phone', world });
     await i.p.locator('#all').click(); await until(async () => /being asked/.test(await i.count()), () => i.count()); assert.equal(await i.row('T002').locator('.again').getAttribute('aria-busy'), 'true'); free();
     for (const text of ['Scanned anew T002', 'Scanned anew T003', 'Left the warehouse']) await i.row(text).waitFor(); await until(async () => !/being/.test(await i.count()), () => i.count()); assert.match(await i.count(), /as of \d\d:\d\d · refreshes itself daily/); await alike(m, i);
-    m.asked.length = 0; await i.row('T003').locator('.again').click(); await until(() => m.asked.length, 'the question'); await m.p.waitForFunction(() => !running); assert.deepEqual([m.asked, i.asked], [['T003'], []]); await m.end(); await i.end(); await s.end();
+    m.asked.length = 0; await i.row('T003').locator('.again').click(); await until(() => m.asked.length, 'the question'); await m.p.waitForFunction(() => !running); assert.deepEqual([m.asked, i.asked], [['T003'], []]); await m.end(); await i.end();
   });
-  test('with no page open on the computer the iPhone asks by itself what the server can, leaves the shops alone, and the computer has it when its page opens', async () => {
-    const s = await serve(), shop = () => ({ parcels: [] }), saved = [...EVERY.slice(1, 2), { ...stored('', 'in_transit', 'Now arriving'), n: undefined, link: LINK, shop: 'amazon', item: 'Kettle' }], m = await page(s, { saved, shop }); await m.p.close();
+  test('with no page open on the computer the iPhone asks by itself what the server can, leaves the shops alone, and the computer has it when its page opens', async t => {
+    const s = await serve(t), shop = () => ({ parcels: [] }), saved = [...EVERY.slice(1, 2), { ...stored('', 'in_transit', 'Now arriving'), n: undefined, link: LINK, shop: 'amazon', item: 'Kettle' }], m = await page(s, { saved, shop }); await m.p.close();
     const i = await page(s, { on: 'phone', world: () => answer('out_for_delivery', 'With the driver') }); await i.p.locator('#all').click(); await i.row('With the driver').waitFor(); assert.match(await i.p.locator('#say').innerText(), /^Orders at shops are not asked/);
     assert.match(await i.row('Kettle').innerText(), /Now arriving/); assert.doesNotMatch((await i.lines()).join(), /Script/); assert.deepEqual(i.asked, ['T002']); await i.remove('Kettle'); await i.joined();
     const again = await page(s, { context: m.ctx, shop }); await until(async () => (await again.lines()).length === 1, () => again.lines()); assert.match((await again.lines())[0], /With the driver/); await alike(again, i); assert.equal(JSON.parse(await again.p.evaluate(() => localStorage.getItem('parcels'))).filter(p => !p.feed).length, 1);
-    await again.end(); await i.end(); await s.end();
+    await again.end(); await i.end();
   });
-  test('the computer out of reach: the iPhone says so and keeps the lines; what either changed meanwhile comes together again', async () => {
-    const s = await serve(), m = await page(s, { saved: EVERY.slice(0, 4) }), i = await page(s, { on: 'phone' }); await alike(m, i); await s.stop();
+  test('the computer out of reach: the iPhone says so and keeps the lines; what either changed meanwhile comes together again', async t => {
+    const s = await serve(t), m = await page(s, { saved: EVERY.slice(0, 4) }), i = await page(s, { on: 'phone' }); await alike(m, i); await s.stop();
     await until(async () => /not connected to the Mac/.test(await i.count()), () => i.count()); assert.equal((await i.lines()).length, 4); await i.p.locator('#all').click(); assert.match(await i.p.locator('#say').innerText(), /^Not connected to the Mac: nobody is asked/);
-    await i.rename('T001', 'From the iPhone'); await i.remove('T002'); await m.rename('T003', 'From the Mac'); await m.remove('T004'); await m.p.reload(); await m.p.waitForTimeout(10).catch(() => {}); await s.start(); await m.p.goto(s.home);
+    await i.rename('T001', 'From the iPhone'); await i.remove('T002'); await m.rename('T003', 'From the Mac'); await m.remove('T004'); await m.p.goto('about:blank'); await s.start(); await m.p.goto(s.home);
     await until(async () => (await m.lines()).length === 2 && (await i.lines()).length === 2, async () => `two lines each:\n${(await m.lines()).join('\n')}\n---\n${(await i.lines()).join('\n')}`); const lines = (await alike(m, i)).join(); assert.match(lines, /From the iPhone/); assert.match(lines, /From the Mac/); assert.doesNotMatch(await i.count(), /not connected/);
-    await m.end(); await i.end(); await s.end();
+    await m.end(); await i.end();
   });
-  test('removed on the iPhone while the computer asks for it: it stays removed, also an order that the shop\'s list still holds', async () => {
-    let free; const held = new Promise(go => { free = go; }), s = await serve(), listed = { parcels: [{ url: LINK, item: 'Kettle' }] };
+  test('removed on the iPhone while the computer asks for it: it stays removed, also an order that the shop\'s list still holds', async t => {
+    let free; const held = new Promise(go => { free = go; }), s = await serve(t), listed = { parcels: [{ url: LINK, item: 'Kettle' }] };
     const shop = async d => { if (/your-orders/.test(d.url)) return listed; await held; return { order: ORDER, shipment: 'x', item: 'Kettle', stage: 'in_transit', scans: [{ time: new Date().toISOString(), text: 'Left the warehouse' }], due: '' }; };
     const m = await page(s, { saved: [...EVERY.slice(1, 2), { ...stored('', 'in_transit', 'Now arriving'), n: undefined, link: LINK, shop: 'amazon', item: 'Kettle' }], world: async () => { await held; return answer('in_transit', 'Too late'); }, shop }), i = await page(s, { on: 'phone' });
     await m.p.locator('#all').click(); await until(() => m.asked.includes('T002') && m.asked.includes(LINK), 'both asked'); await i.remove('T002'); await i.remove('Kettle'); await until(async () => !(await m.lines()).length, () => m.lines()); free(); await m.p.waitForFunction(() => !running);
-    await m.p.locator('#all').click(); await m.p.waitForFunction(() => !running); await m.joined(); assert.deepEqual([await m.lines(), await i.lines()], [[], []]); assert.deepEqual(Object.values(s.list()).filter(p => p.n || p.shop && !p.feed), []); await m.end(); await i.end(); await s.end();
+    await m.p.locator('#all').click(); await m.p.waitForFunction(() => !running); await m.joined(); assert.deepEqual([await m.lines(), await i.lines()], [[], []]); assert.deepEqual(Object.values(s.list()).filter(p => p.n || p.shop && !p.feed), []); await m.end(); await i.end();
   });
-  test('the driver on the day of delivery: stops and map on the iPhone, too, and their places in no store', async () => {
-    const s = await serve(), at = new Date().toISOString(), shop = d => d.driver ? { at, driver: { lat: 51.487, lon: 0.012, time: at }, home: { lat: 51.4779, lon: 0.0015 }, stops: 5 } : /your-orders/.test(d.url) ? { parcels: [] } : { order: ORDER, shipment: 'x', item: 'Kettle', stage: 'out_for_delivery', scans: [{ time: at, text: 'Out for delivery' }], due: '' };
+  test('the driver on the day of delivery: stops and map on the iPhone, too, and their places in no store', async t => {
+    const s = await serve(t), at = new Date().toISOString(), shop = d => d.driver ? { at, driver: { lat: 51.487, lon: 0.012, time: at }, home: { lat: 51.4779, lon: 0.0015 }, stops: 5 } : /your-orders/.test(d.url) ? { parcels: [] } : { order: ORDER, shipment: 'x', item: 'Kettle', stage: 'out_for_delivery', scans: [{ time: at, text: 'Out for delivery' }], due: '' };
     const m = await page(s, { saved: [{ link: LINK, shop: 'amazon', added: Date.now() }], shop }), i = await page(s, { on: 'phone' }); await i.p.locator('#all').click(); await i.row('5 stops before you').waitFor(); await i.p.locator('.map img').first().waitFor({ state: 'attached' }); await alike(m, i);
-    assert.match(await i.p.locator('.ride').innerText(), /5 stops before you · Driver 1\.\d km away/); await m.joined(); assert.doesNotMatch(s.file('list.json') + s.log, /51\.4|"stops"/); await m.end(); await i.end(); await s.end();
+    assert.match(await i.p.locator('.ride').innerText(), /5 stops before you · Driver 1\.\d km away/); await m.joined(); assert.doesNotMatch(s.file('list.json') + s.log, /51\.4|"stops"/); await m.end(); await i.end();
   });
-  test('"To another device" shows the link as a code; a second browser on the computer brings its own list along', async () => {
-    const s = await serve(), m = await page(s, { saved: EVERY.slice(0, 2) }); await m.p.locator('#share').click(); const src = decodeURIComponent(await m.p.locator('#invite img').getAttribute('src')), dots = [...src.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map(([, x, y]) => `${x},${y}`);
+  test('"To another device" shows the link as a code; a second browser on the computer brings its own list along', async t => {
+    // Two packages scanned in the same minute, as a depot does: each browser holds them in another order.
+    const same = EVERY.slice(0, 3).map(p => ({ ...p, a: { ...p.a, scans: p.a.scans.map(x => ({ ...x, time: EVERY[0].a.scans[0].time })) } })), s = await serve(t), m = await page(s, { saved: same.slice(0, 2) }); await m.p.locator('#share').click(); const src = decodeURIComponent(await m.p.locator('#invite img').getAttribute('src')), dots = [...src.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map(([, x, y]) => `${x},${y}`);
     const { url } = await (await fetch(s.home + '/api/link')).json(); assert.match(url, new RegExp(`^http://[\\w.-]+:${s.port}/${s.file('key')}/$`)); assert.deepEqual(dots, encode(url).data.flatMap((row, y) => row.flatMap((on, x) => on ? [`${x},${y}`] : [])));
-    const b = await page(s, { saved: [{ ...EVERY[1], a: answer('pending', 'Old news') }, EVERY[2]] }); assert.equal((await alike(m, b)).length, 3); assert.doesNotMatch((await m.lines()).join(), /Old news/); await m.end(); await b.end(); await s.end();
+    const b = await page(s, { saved: [same[2], { ...same[1], a: answer('pending', 'Old news') }] }); assert.equal((await alike(m, b)).length, 3); assert.doesNotMatch((await m.lines()).join(), /Old news/); await m.end(); await b.end();
   });
 });

@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-fIx24tNgroHD41Tuict7rZZNMWPu8tp1zMtEQbMrcCM='; style-src 'sha256-SZiHFcfH8e16TZnH3dHx+m2jdFffxkTHpa6/IlgLZEc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-QgAS1TaU9EOl54IuZdoyxvLP3R/lijKqGu2mhTIruzE='; style-src 'sha256-SZiHFcfH8e16TZnH3dHx+m2jdFffxkTHpa6/IlgLZEc='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="718b5af9cdab">
+<meta name="version" content="3095192981b2">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -362,12 +362,14 @@ function mark(p, { again } = rows.get(p) || {}) { if (!again) return; const on =
 const unsaved = box => [...box?.querySelectorAll('input') || []].some(i => i.value !== i.defaultValue);
 function fill(p, r) { r.box?.remove(); r.details.append(r.box = panel(p)); }
 
+/** As added: what nothing else puts in order stands the same on all devices. */
+const inTurn = (a, b) => (a.added || 0) - (b.added || 0) || (a.nth || 0) - (b.nth || 0) || (key(a) < key(b) ? -1 : 1);
 let waiting = 0;
 function arrange() { waiting ||= setTimeout(() => { waiting = 0; place(); }, 120); }
 function place() {
   ends();
   // A parcel whose number another one's answer names is the same parcel, further on.
-  const also = new Set(list.flatMap(p => p.a?.also || [])), shown = list.filter(p => !p.of && !also.has(p.n) && !quietFeed(p)), orders = list.some(p => p.feed && p.busy);
+  const also = new Set(list.flatMap(p => p.a?.also || [])), shown = list.filter(p => !p.of && !also.has(p.n) && !quietFeed(p)).sort(inTurn), orders = list.some(p => p.feed && p.busy);
   const groups = GROUPS.map(() => []);
   for (const p of shown) groups[group(p)].push(p);
   groups[2].sort((a, b) => rank(a) - rank(b) || byDay(a, b));
@@ -983,9 +985,9 @@ async function newer() {
 
 // ---- adding, removing, sharing ----
 function add(items, name, silent) {
-  const fresh = [], twice = [];
+  const fresh = [], twice = [], now = Date.now();
   for (const i of items) {
-    const p = { n: i.number || undefined, link: i.link, c: i.carrier || undefined, ch: i.choices, bad: i.mistyped, name: i.name || name, postcode: i.postcode, added: Date.now(), shop: i.shop, item: i.item, order: i.order, listed: i.listed, pages: i.pages, share: i.share, num: i.num, a: i.a, t: i.t, brand: i.brand };
+    const p = { n: i.number || undefined, link: i.link, c: i.carrier || undefined, ch: i.choices, bad: i.mistyped, name: i.name || name, postcode: i.postcode, added: now, nth: fresh.length || undefined, shop: i.shop, item: i.item, order: i.order, listed: i.listed, pages: i.pages, share: i.share, num: i.num, a: i.a, t: i.t, brand: i.brand };
     const here = list.find(q => key(q) === key(p) || q.alt?.includes(p.link) || p.n && q.num === p.n);
     if (here) { if (p.brand && !here.brand) here.brand = p.brand; twice.push(here); } else { if (p.shop) forget(p, true); list.push(p); fresh.push(p); draw(p); }
   }
