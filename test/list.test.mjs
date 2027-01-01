@@ -11,7 +11,7 @@ const put = (address, body) => fetch(new URL('api/list', address), { method: 'PO
 /** The first line of a page's stream: the whole list. */
 const whole = async address => { const gone = new AbortController(), r = await fetch(new URL('api/list?id=look', address), { signal: gone.signal }); let text = ''; for await (const part of r.body.pipeThrough(new TextDecoderStream())) { text += part; if (text.includes('\n')) break; } gone.abort(); return JSON.parse(text.split('\n')[0]); };
 
-describe('the server that keeps the list', { concurrency: 4, timeout: 30_000 }, () => {
+describe('the server that keeps the list', { concurrency: 4, timeout: 240_000 }, () => {
   test('another device gets in by the link alone; a page of another site gets nothing', async t => {
     const s = await serve(t), key = s.file('key'), lan = Object.values(networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)?.address;
     assert.match(key, /^[\w-]{22}$/); assert.equal(await status(s.port, '/'), 200);

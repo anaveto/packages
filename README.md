@@ -48,7 +48,7 @@ With `mac.sh`, or `LIST=FOLDER npm start`, the list stands in that folder (`~/.l
 ## What holds here
 
 - who gets in from another device: every address without the link's key answers 404, a strange host name 403; measured by `node --test test/list.test.mjs`; 2027-01-01: 16 of 16 refused, met
-- one list: each package, state and change is the same on computer and iPhone; measured by `node --test test/devices.test.mjs`; DEVICES
+- one list: each package, state and change is the same on computer and iPhone; measured by `node --test test/devices.test.mjs`; 2027-01-01: 13 of 13, met
 - who is asked: nobody but by a press, a new package, the day of delivery and ten o'clock; measured by `node --test test/live.test.mjs`; LIVE
 - what a line says, for each company and shop, at 1280 and 390 pixels; measured by `node --test test/find.test.mjs test/field.test.mjs test/shops.test.mjs`; SHOPS
 - what stays private: no number in an address or the log, the list's file is its owner's alone, no driver's place in a store; measured by the tests of the list, the devices and the driver; 2027-01-01: met
