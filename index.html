@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-MD/ofyc8lT/UPddBOGcyGHRtfsVVaBn8kVECAtO+8Y4='; style-src 'sha256-FlGYWzDldcnhpb2k15spxDuZzN/qP6siDJ3B32shXsQ='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-KOUt5D7qLOud7jcRWEBwo3da8jrN8TO+HP4liZpK8z8='; style-src 'sha256-FlGYWzDldcnhpb2k15spxDuZzN/qP6siDJ3B32shXsQ='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="d9d50fab497a">
+<meta name="version" content="4b27156b537e">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -97,7 +97,7 @@ a:not(.out) { color: var(--move); }
 <body data-1p-ignore><!-- No field here is a sign-in: 1Password leaves them alone. -->
 <h1>Packages</h1>
 <form id="add">
-  <textarea id="field" rows="1" autofocus aria-label="Tracking numbers, links or a shipping email" placeholder="Numbers, links or an email" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+  <textarea id="field" rows="1" aria-label="Tracking numbers, links or a shipping email" placeholder="Numbers, links or an email" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
   <button class="main">Add</button>
 </form>
 <div id="bar" hidden><p id="count" role="status"></p><button id="all" type="button">Refresh all</button><button id="share" type="button">To another device</button><a id="newer" class="out main" href="/shops.user.js" hidden>Update the script</a></div>
@@ -1177,7 +1177,7 @@ addEventListener('storage', e => { if (e.key === ASKED) { last = Number(e.newVal
 setInterval(() => { for (const p of list) if (!p.busy) draw(p); rides(); morning().then(() => daily()); newer(); }, MIN); // How long ago a thing was, ten o'clock, and whose turn it is on its day of delivery.
 list.forEach(mended); list.forEach(draw); place(); keeps(); arrive(); tell('parcels-page'); daily(list.filter(p => next[key(p)] <= Date.now()));
 if (AWAY || location.hostname === 'localhost') $('share').hidden = true; // No other device reaches this address; where the server keeps the list, join() shows the button.
-if (AWAY) { $('field').blur(); join(); } else agreed();
+if (AWAY) join(); else { $('field').focus({ preventScroll: true }); agreed(); }
 setTimeout(() => { settled = true; if (!AWAY) join(); newer(); offer(list.find(inOrder)); if (!reads) for (const p of list) if (wants(p).length) draw(p); }, 1500);
 </script>
 </html>
