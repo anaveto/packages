@@ -11,9 +11,10 @@ const host = process.env.HOST ?? (home ? '::' : '127.0.0.1'), idle = Number(proc
 // thread's of its own, because the main one can be what runs in a circle.
 const most = Number(process.env.MOST_MB ?? 2000);
 new Worker(`setInterval(() => { const mb = process.memoryUsage.rss() / 1e6; if (mb > ${most}) { require('fs').writeSync(2, new Date().toISOString() + ' ended at ' + Math.round(mb) + ' MB of memory\\n'); process.kill(process.pid, 'SIGKILL'); } }, 500)`, { eval: true, resourceLimits: { maxOldGenerationSizeMb: 16 } }).unref();
-// The engine takes some 250 MB of memory: it is read when the page is opened. With IDLE_MINUTES the program ends that long after
+// The engine takes some 250 MB of memory: it is read when the page is opened, and after the list has gone out, since nothing is
+// answered meanwhile (up to 25 s on a full Mac). With IDLE_MINUTES the program ends that long after
 // the last question; launchd starts it again at once, without the engine and with the newest files.
-let handlers, open = 0, rest; const told = new Set();
+let handlers, opened = false, open = 0, rest; const told = new Set();
 const engine = () => handlers ??= Promise.all(['find', 'track', 'live', 'note', 'read'].map(async name => ['/api/' + name, (await import(`./api/${name}.mjs`)).default])).then(Object.fromEntries);
 const files = { '/': ['index.html', 'text/html'], '/shops.user.js': ['shops.user.js', 'text/javascript'] };
 
@@ -30,14 +31,14 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); return response.end(newest);
   }
   // Neither is the list's stream, which each open page holds.
-  if (path === '/api/list') return home ? home.handle(request, response, away) : answer(204);
+  if (path === '/api/list') { if (!home) return answer(204); home.handle(request, response, away); if (opened) { opened = false; setImmediate(() => engine().catch(() => {})); } return; }
   if (path === '/api/link') { if (!home || away) return answer(404); response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return response.end(JSON.stringify(home.link(server.address().port))); }
   request.secret = home?.secret();
   open++; clearTimeout(rest);
-  response.on('close', () => { if (!--open && idle && handlers) rest = setTimeout(() => process.exit(), idle); });
+  response.on('close', () => { if (!--open && idle && (handlers || opened)) rest = setTimeout(() => process.exit(), idle); });
   if (path.startsWith('/api/')) return engine().then(all => Object.hasOwn(all, path) ? all[path](request, response) : answer(404)).catch(() => answer(500));
   if (!Object.hasOwn(files, path)) return answer(404);
-  if (path === '/') engine().catch(() => {});
+  if (path === '/') { if (home) opened = true; else engine().catch(() => {}); }
   response.writeHead(200, {
     'Content-Type': files[path][1] + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
