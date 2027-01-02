@@ -56,6 +56,10 @@ describe('the page on the computer and on the iPhone', { concurrency: 3, timeout
       assert.equal(await i.p.evaluate(() => document.activeElement.id), '', 'the keyboard stays down'); if (process.env.SHOTS) await i.p.screenshot({ path: `${process.env.SHOTS}/iphone-${saved.length}.png`, fullPage: saved.length < 20 });
       await m.end(); await i.end();
     });
+  test('packages pasted together before there was one list keep their places, on the iPhone too', async t => {
+    const added = Date.now() - 2 * DAY, one = stored('T903', 'in_transit', 'At the depot'), s = await serve(t), m = await page(s, { saved: ['T903', 'T901', 'T902'].map(n => ({ ...one, n, added })) }), i = await page(s, { on: 'phone' });
+    assert.deepEqual((await alike(m, i)).map(l => /T90\d/.exec(l)[0]), ['T903', 'T901', 'T902']); await m.end(); await i.end();
+  });
   test('once both hold the same list nothing more is sent, also for a package that a second company brings under its own number', async t => {
     const yun = stored('YT0000000000000001', 'in_transit', 'International flight has departed'); yun.a.carriers = [{ id: 'yunexpress', name: 'YunExpress' }]; yun.a.scans[0].by = 'YunExpress';
     const s = await serve(t), m = await page(s, { saved: [yun, { ...stored('H0000000000001', 'out_for_delivery', 'With the driver'), of: yun.n }, ...EVERY] }), i = await page(s, { on: 'phone' }), sent = []; await alike(m, i); await i.joined(); await m.joined();
@@ -87,7 +91,7 @@ describe('the page on the computer and on the iPhone', { concurrency: 3, timeout
   });
   test('with no page open on the computer the iPhone asks by itself what the server can, leaves the shops alone, and the computer has it when its page opens', async t => {
     const s = await serve(t), shop = () => ({ parcels: [] }), saved = [...EVERY.slice(1, 2), { ...stored('', 'in_transit', 'Now arriving'), n: undefined, link: LINK, shop: 'amazon', item: 'Kettle' }], m = await page(s, { saved, shop }); await m.p.close();
-    const i = await page(s, { on: 'phone', world: () => answer('out_for_delivery', 'With the driver') }); await i.p.locator('#all').click(); await i.row('With the driver').waitFor(); assert.match(await i.p.locator('#say').innerText(), /^Orders at shops are not asked/);
+    const i = await page(s, { on: 'phone', world: () => answer('out_for_delivery', 'With the driver') }); await until(async () => /refreshes itself only with this page open on the Mac$/.test(await i.count()), () => i.count()); await i.p.locator('#all').click(); await i.row('With the driver').waitFor(); assert.match(await i.p.locator('#say').innerText(), /^Orders at shops are not asked/);
     assert.match(await i.row('Kettle').innerText(), /Now arriving/); assert.doesNotMatch((await i.lines()).join(), /Script/); assert.deepEqual(i.asked, ['T002']); await i.remove('Kettle'); await i.joined();
     const again = await page(s, { context: m.ctx, shop }); await until(async () => (await again.lines()).length === 1, () => again.lines()); assert.match((await again.lines())[0], /With the driver/); await alike(again, i); assert.equal(JSON.parse(await again.p.evaluate(() => localStorage.getItem('parcels'))).filter(p => !p.feed).length, 1);
     await again.end(); await i.end();

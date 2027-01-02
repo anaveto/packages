@@ -2,9 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-KOUt5D7qLOud7jcRWEBwo3da8jrN8TO+HP4liZpK8z8='; style-src 'sha256-FlGYWzDldcnhpb2k15spxDuZzN/qP6siDJ3B32shXsQ='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data: https://tile.openstreetmap.org; script-src 'sha256-RUKzaYOsTU7+lBluRm3wy0U74NgCgOWNaU7I67CmoeE='; style-src 'sha256-FlGYWzDldcnhpb2k15spxDuZzN/qP6siDJ3B32shXsQ='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="version" content="4b27156b537e">
+<meta name="version" content="9d5d70e49a55">
 <meta name="color-scheme" content="light dark">
 <title>Packages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c9a87c' d='M1 4h14v10H1z'/%3E%3Cpath fill='%238f6f45' d='M1 4l2-2h10l2 2zM7 4h2v4H7z'/%3E%3C/svg%3E">
@@ -150,7 +150,11 @@ const FIRST = ['failed_attempt', 'ready_for_pickup', 'exception'];
 // of the line whose package it is further on, with a number of its own there: it has no line,
 // postcode/phone/house, a last answer, t its time, f why the newest try gave none, need what is missing
 let list = load();
-function load() { try { return JSON.parse(disk.getItem(KEY)) || []; } catch { return []; } }
+function load() {
+  let kept; try { kept = JSON.parse(disk.getItem(KEY)) || []; } catch { return []; }
+  // Pasted together before each had its place in `nth`: they stay as they stand.
+  kept.forEach((p, i) => { const before = kept[i - 1]; if (before && before.added === p.added) p.nth ??= (before.nth || 0) + 1; }); return kept;
+}
 const LOOSE = ['busy', 'reading', 'going', 'next', 'since'];
 function save() { store(); dirty = true; push(); }
 function store() {
@@ -386,7 +390,7 @@ function place() {
   if (focus !== document.activeElement && focus.isConnected) focus.focus({ preventScroll: true });
   const all = shown.filter(p => !p.feed), n = f => all.filter(f).length, part = (c, t) => c ? `, ${c} ${t}` : '';
   const text = `${all.length} package${all.length === 1 ? '' : 's'}` + part(n(p => p.a?.stage === 'out_for_delivery'), 'out for delivery') + part(n(p => p.a?.stage === 'ready_for_pickup'), 'available for pickup')
-    + part(n(p => p.a?.stage === 'delivered'), 'delivered') + part(n(p => p.busy), 'being asked') + (orders ? ', your orders being read' : '') + (running ? '' : (last ? ` · ${asOf(last)}` : '') + (AWAY && !joined ? ' · not connected to the Mac' : ' · refreshes itself daily at 10:00'));
+    + part(n(p => p.a?.stage === 'delivered'), 'delivered') + part(n(p => p.busy), 'being asked') + (orders ? ', your orders being read' : '') + (running ? '' : (last ? ` · ${asOf(last)}` : '') + (AWAY && !joined ? ' · not connected to the Mac' : AWAY && !theirs ? ' · refreshes itself only with this page open on the Mac' : ' · refreshes itself daily at 10:00'));
   const told = AWAY && !joined && !all.length ? 'Not connected to the Mac yet' : text; if ($('count').textContent !== told) $('count').textContent = told;
   // The tab's name counts the delivered packages, which wait to be picked up, until they are removed.
   const done = n(p => p.a?.stage === 'delivered'), name = done ? `${done} NEW DELIVER${done === 1 ? 'Y' : 'IES'}` : 'Packages'; if (document.title !== name) document.title = name;
